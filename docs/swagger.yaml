@@ -1,0 +1,308 @@
+basePath: /
+definitions:
+  models.Inversor:
+    properties:
+      id:
+        type: integer
+      localizacao:
+        type: string
+      medidas:
+        items:
+          $ref: '#/definitions/models.Medida'
+        type: array
+      nome:
+        type: string
+    type: object
+  models.Medida:
+    properties:
+      data:
+        type: string
+      geracao_kwh:
+        type: number
+      id:
+        type: integer
+      inversor_id:
+        type: integer
+      potencia_kw:
+        type: number
+    type: object
+host: localhost:8080
+info:
+  contact: {}
+  description: API de monitoramento de usina solar
+  title: GoUsina API
+  version: "1.0"
+paths:
+  /inversores:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Inversor'
+            type: array
+      summary: Lista todos os inversores
+      tags:
+      - inversores
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Dados do Inversor
+        in: body
+        name: inversor
+        required: true
+        schema:
+          $ref: '#/definitions/models.Inversor'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Inversor'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Cria um novo inversor
+      tags:
+      - inversores
+  /inversores/{id}:
+    delete:
+      parameters:
+      - description: ID do Inversor
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Deleta um inversor
+      tags:
+      - inversores
+    get:
+      parameters:
+      - description: ID do Inversor
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Inversor'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Busca inversor por ID
+      tags:
+      - inversores
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID do Inversor
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Dados do Inversor
+        in: body
+        name: inversor
+        required: true
+        schema:
+          $ref: '#/definitions/models.Inversor'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Inversor'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Atualiza um inversor
+      tags:
+      - inversores
+  /medidas:
+    get:
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Medida'
+            type: array
+      summary: Lista todas as medidas
+      tags:
+      - medidas
+    post:
+      consumes:
+      - application/json
+      parameters:
+      - description: Dados da Medida
+        in: body
+        name: medida
+        required: true
+        schema:
+          $ref: '#/definitions/models.Medida'
+      produces:
+      - application/json
+      responses:
+        "201":
+          description: Created
+          schema:
+            $ref: '#/definitions/models.Medida'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Cria uma nova medida
+      tags:
+      - medidas
+  /medidas/{id}:
+    delete:
+      parameters:
+      - description: ID da Medida
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Deleta uma medida
+      tags:
+      - medidas
+    get:
+      parameters:
+      - description: ID da Medida
+        in: path
+        name: id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Medida'
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Busca medida por ID
+      tags:
+      - medidas
+    put:
+      consumes:
+      - application/json
+      parameters:
+      - description: ID da Medida
+        in: path
+        name: id
+        required: true
+        type: integer
+      - description: Dados da Medida
+        in: body
+        name: medida
+        required: true
+        schema:
+          $ref: '#/definitions/models.Medida'
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            $ref: '#/definitions/models.Medida'
+        "400":
+          description: Bad Request
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+        "404":
+          description: Not Found
+          schema:
+            additionalProperties:
+              type: string
+            type: object
+      summary: Atualiza uma medida
+      tags:
+      - medidas
+  /medidas/inversor/{inversor_id}:
+    get:
+      parameters:
+      - description: ID do Inversor
+        in: path
+        name: inversor_id
+        required: true
+        type: integer
+      produces:
+      - application/json
+      responses:
+        "200":
+          description: OK
+          schema:
+            items:
+              $ref: '#/definitions/models.Medida'
+            type: array
+      summary: Lista medidas por inversor
+      tags:
+      - medidas
+swagger: "2.0"
