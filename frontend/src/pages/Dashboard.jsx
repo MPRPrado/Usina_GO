@@ -1,0 +1,139 @@
+import { useEffect, useState } from 'react'
+import { useAuth } from '../context/AuthContext'
+import { useNavigate } from 'react-router-dom'
+import api from '../services/api'
+
+function Paginacao({ pagina, total, setPagina }) {
+  const totalPaginas = Math.ceil(total / 25)
+  if (totalPaginas <= 1) return null
+  return (
+    <div className="flex items-center justify-between mt-4">
+      <p className="text-gray-500 text-xs">{total} medidas &mdash; página {pagina} de {totalPaginas}</p>
+      <div className="flex gap-2">
+        <button disabled={pagina === 1} onClick={() => setPagina(p => p - 1)}
+          className="bg-gray-800 hover:bg-gray-700 disabled:opacity-30 border border-gray-700 px-3 py-1.5 rounded-xl text-xs transition">
+          ← Anterior
+        </button>
+        <button disabled={pagina === totalPaginas} onClick={() => setPagina(p => p + 1)}
+          className="bg-gray-800 hover:bg-gray-700 disabled:opacity-30 border border-gray-700 px-3 py-1.5 rounded-xl text-xs transition">
+          Próxima →
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export default function Dashboard() {
+  const [inversores, setInversores] = useState([])
+  const [medidas, setMedidas] = useState([])
+  const [pagina, setPagina] = useState(1)
+  const { logout, isAdmin } = useAuth()
+  const navigate = useNavigate()
+
+  function carregar() {
+    api.get('/inversores').then(r => setInversores(r.data))
+    api.get('/medidas').then(r => setMedidas(r.data))
+  }
+
+  useEffect(() => { carregar() }, [])
+
+  const totalGeracao = medidas.reduce((s, m) => s + m.geracao_kwh, 0).toFixed(1)
+  const mediaPotencia = medidas.length ? (medidas.reduce((s, m) => s + m.potencia_kw, 0) / medidas.length).toFixed(1) : 0
+
+  return (
+    <div className="min-h-screen bg-gray-950 text-white p-8">
+      <div className="max-w-5xl mx-auto space-y-8">
+
+        {/* Header */}
+        <div className="flex justify-between items-center">
+          <div>
+            <h1 className="text-3xl font-bold text-white">GoUsina</h1>
+            <p className="text-gray-500 text-sm mt-1">Monitoramento de usina solar</p>
+          </div>
+          <div className="flex gap-2">
+            {isAdmin && (
+              <button onClick={() => navigate('/admin')} className="bg-green-600 hover:bg-green-500 px-4 py-2 rounded-xl text-sm font-medium transition">
+                Admin
+              </button>
+            )}
+            <button onClick={() => navigate('/graficos')} className="bg-blue-600 hover:bg-blue-500 px-4 py-2 rounded-xl text-sm font-medium transition">
+              Gráficos
+            </button>
+            <button onClick={() => navigate('/relatorio')} className="bg-yellow-600 hover:bg-yellow-500 px-4 py-2 rounded-xl text-sm font-medium transition">
+              Relatório
+            </button>
+            <button onClick={logout} className="bg-gray-800 hover:bg-gray-700 border border-gray-700 px-4 py-2 rounded-xl text-sm transition">
+              Sair
+            </button>
+          </div>
+        </div>
+
+        {/* Cards de resumo */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
+            <p className="text-gray-500 text-xs uppercase tracking-widest mb-1">Inversores</p>
+            <p className="text-4xl font-bold text-green-400">{inversores.length}</p>
+          </div>
+          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
+            <p className="text-gray-500 text-xs uppercase tracking-widest mb-1">Geração Total</p>
+            <p className="text-4xl font-bold text-blue-400">{totalGeracao} <span className="text-lg font-normal text-gray-500">kWh</span></p>
+          </div>
+          <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
+            <p className="text-gray-500 text-xs uppercase tracking-widest mb-1">Potência Média</p>
+            <p className="text-4xl font-bold text-yellow-400">{mediaPotencia} <span className="text-lg font-normal text-gray-500">kW</span></p>
+          </div>
+        </div>
+
+        {/* Inversores */}
+        <section>
+          <h2 className="text-base font-semibold text-gray-400 uppercase tracking-widest mb-3">Inversores</h2>
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+            {inversores.map(inv => (
+              <div key={inv.id} className="bg-gray-900 border border-gray-800 hover:border-green-800 rounded-2xl p-5 transition">
+                <div className="flex items-center gap-2 mb-1">
+                  <span className="w-2 h-2 rounded-full bg-green-400 inline-block"></span>
+                  <p className="text-green-400 font-semibold">{inv.nome}</p>
+                </div>
+                <p className="text-gray-500 text-sm">{inv.localizacao}</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        {/* Medidas */}
+        <section>
+          <div className="flex justify-between items-center mb-3">
+            <h2 className="text-base font-semibold text-gray-400 uppercase tracking-widest">Medidas Recentes</h2>
+            <button onClick={() => { setPagina(1); carregar() }} className="bg-gray-800 hover:bg-gray-700 border border-gray-700 px-3 py-1.5 rounded-xl text-xs transition">↻ Atualizar</button>
+          </div>
+          <div className="bg-gray-900 border border-gray-800 rounded-2xl overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-gray-800">
+                  <th className="p-4 text-left text-gray-500 font-medium">ID</th>
+                  <th className="p-4 text-left text-gray-500 font-medium">Inversor</th>
+                  <th className="p-4 text-left text-gray-500 font-medium">Potência (kW)</th>
+                  <th className="p-4 text-left text-gray-500 font-medium">Geração (kWh)</th>
+                  <th className="p-4 text-left text-gray-500 font-medium">Data</th>
+                </tr>
+              </thead>
+              <tbody>
+                {medidas.slice((pagina - 1) * 25, pagina * 25).map((m, i) => (
+                  <tr key={m.id} className={`border-t border-gray-800 hover:bg-gray-800 transition ${i % 2 === 0 ? '' : 'bg-gray-900'}`}>
+                    <td className="p-4 text-gray-500">{m.id}</td>
+                    <td className="p-4 font-medium">{m.inversor_id}</td>
+                    <td className="p-4 text-yellow-400">{m.potencia_kw}</td>
+                    <td className="p-4 text-blue-400">{m.geracao_kwh}</td>
+                    <td className="p-4 text-gray-400">{new Date(m.data).toLocaleString('pt-BR')}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Paginacao pagina={pagina} total={medidas.length} setPagina={setPagina} />
+        </section>
+
+      </div>
+    </div>
+  )
+}

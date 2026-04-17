@@ -2,6 +2,7 @@ package routes
 
 import (
 	"GoUsina/handlers"
+	"GoUsina/middleware"
 
 	"github.com/gin-gonic/gin"
 	swaggerFiles "github.com/swaggo/files"
@@ -9,7 +10,12 @@ import (
 )
 
 func SetupRoutes(r *gin.Engine) {
-	inversores := r.Group("/inversores")
+	r.POST("/login", handlers.Login)
+	r.GET("/stats", handlers.Stats)
+
+	auth := r.Group("/", middleware.AuthJWT())
+
+	inversores := auth.Group("/inversores")
 	{
 		inversores.GET("", handlers.ListarInversores)
 		inversores.GET("/:id", handlers.BuscarInversor)
@@ -18,7 +24,7 @@ func SetupRoutes(r *gin.Engine) {
 		inversores.DELETE("/:id", handlers.DeletarInversor)
 	}
 
-	medidas := r.Group("/medidas")
+	medidas := auth.Group("/medidas")
 	{
 		medidas.GET("", handlers.ListarMedidas)
 		medidas.GET("/:id", handlers.BuscarMedida)

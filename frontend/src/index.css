@@ -1,0 +1,14 @@
+@import "tailwindcss";
+
+* {
+  font-family: 'Inter', system-ui, sans-serif;
+}
+
+.recharts-wrapper, .recharts-surface {
+  outline: none !important;
+  user-select: none;
+}
+
+.recharts-wrapper {
+  -webkit-tap-highlight-color: transparent;
+}
