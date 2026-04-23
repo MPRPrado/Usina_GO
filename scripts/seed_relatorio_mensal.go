@@ -60,12 +60,12 @@ func main() {
 	}
 
 	end := monthStart(time.Now())
-	accInjected := 1010000.0
-	accEconomy := 531900.0
-	accDeficit := 852250.0
+	accInjected := 5050000.0
+	accEconomy := 2659500.0
+	accDeficit := 4261250.0
 	climates := []string{"Ensolarado", "Parcialmente Nublado", "Nublado", "Chuvoso"}
 
-	for offset := 23; offset >= 0; offset-- {
+	for offset := 119; offset >= 0; offset-- {
 		month := end.AddDate(0, -offset, 0)
 		days := daysInMonth(month)
 		seasonal := 0.82 + ((math.Sin(float64(month.Month())/12*math.Pi*2-0.7)+1)/2)*0.36
@@ -155,5 +155,5 @@ func main() {
 		}
 	}
 
-	fmt.Println("Seed concluido: 24 meses de relatorio mensal e medidas diarias gerados/atualizados.")
+	fmt.Println("Seed concluido: 120 meses (10 anos) de relatorio mensal e medidas diarias gerados/atualizados.")
 }

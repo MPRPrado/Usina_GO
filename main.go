@@ -21,8 +21,20 @@ import (
 // @BasePath        /
 func main() {
 	config.ConnectDB()
-	if err := config.DB.AutoMigrate(&models.RelatorioMensal{}); err != nil {
-		log.Fatal("erro ao migrar tabela relatorio_mensais: ", err)
+
+	// Ajustar tipos de colunas criadas manualmente (INT -> bigint) para compatibilidade com GORM
+	config.DB.Exec("ALTER TABLE medidas DROP FOREIGN KEY fk_medidas_inversor")
+	config.DB.Exec("ALTER TABLE inversores MODIFY COLUMN id bigint NOT NULL AUTO_INCREMENT")
+	config.DB.Exec("ALTER TABLE medidas MODIFY COLUMN inversor_id bigint NOT NULL")
+	config.DB.Exec("ALTER TABLE usuarios MODIFY COLUMN id bigint NOT NULL AUTO_INCREMENT")
+
+	if err := config.DB.AutoMigrate(
+		&models.Inversor{},
+		&models.Medida{},
+		&models.Usuario{},
+		&models.RelatorioMensal{},
+	); err != nil {
+		log.Fatal("erro ao migrar tabelas: ", err)
 	}
 
 	r := gin.Default()

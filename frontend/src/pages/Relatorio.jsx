@@ -458,7 +458,7 @@ export default function Relatorio() {
       .filter(item => !Number.isNaN(item.date.getTime()))
       .filter(item => startOfMonth(item.date) <= selectedEndMonth)
       .sort((a, b) => b.date - a.date)
-    const reportMonths = databaseMonths.length >= 24 ? databaseMonths : buildMonthlyReportData({
+    const reportMonths = databaseMonths.length >= 120 ? databaseMonths : buildMonthlyReportData({
       endDate: form.dataFim,
       mensal,
       geracaoTotal,
