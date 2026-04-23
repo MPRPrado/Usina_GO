@@ -49,8 +49,12 @@ func CriarInversor(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"erro": err.Error()})
 		return
 	}
-	config.DB.Create(&inversor)
-	c.JSON(http.StatusCreated, inversor)
+	if err := config.DB.Create(&inversor).Error; err != nil {
+    c.JSON(500, gin.H{"error": "erro ao criar inversor"})
+    return
+}
+
+c.JSON(201, inversor)
 }
 
 // @Summary     Atualiza um inversor
@@ -73,8 +77,11 @@ func AtualizarInversor(c *gin.Context) {
 		c.JSON(http.StatusBadRequest, gin.H{"erro": err.Error()})
 		return
 	}
-	config.DB.Save(&inversor)
-	c.JSON(http.StatusOK, inversor)
+	if err := config.DB.Save(&inversor).Error; err != nil {
+		c.JSON(500, gin.H{"error": "erro ao atualizar inversor"})
+		return
+	}
+	c.JSON(201, gin.H{"mensagem": "Inversor atualizado com sucesso"})
 }
 
 // @Summary     Deleta um inversor
@@ -90,6 +97,9 @@ func DeletarInversor(c *gin.Context) {
 		c.JSON(http.StatusNotFound, gin.H{"erro": "Inversor não encontrado"})
 		return
 	}
-	config.DB.Delete(&inversor)
-	c.JSON(http.StatusOK, gin.H{"mensagem": "Inversor deletado com sucesso"})
+	if err := config.DB.Delete(&inversor).Error; err != nil {
+		c.JSON(500, gin.H{"error": "erro ao deletar inversor"})
+		return
+	}
+	c.JSON(201, gin.H{"mensagem": "Inversor deletado com sucesso"})
 }

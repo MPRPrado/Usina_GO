@@ -26,7 +26,10 @@ func Stats(c *gin.Context) {
 
 	config.DB.Raw("SELECT COUNT(*) FROM inversores").Scan(&stats.TotalInversores)
 	config.DB.Raw("SELECT COUNT(*) FROM medidas").Scan(&stats.TotalMedidas)
-	config.DB.Raw("SELECT COALESCE(SUM(geracao_kwh), 0) FROM medidas").Scan(&stats.GeracaoTotal)
+	config.DB.Raw("SELECT COALESCE(SUM(geracao_mensal_realizada), 0) FROM relatorio_mensais").Scan(&stats.GeracaoTotal)
+	if stats.GeracaoTotal == 0 {
+		config.DB.Raw("SELECT COALESCE(SUM(geracao_kwh), 0) FROM medidas").Scan(&stats.GeracaoTotal)
+	}
 	config.DB.Raw(`
 		SELECT i.id, i.nome, i.localizacao, COALESCE(SUM(m.geracao_kwh), 0) as geracao
 		FROM inversores i

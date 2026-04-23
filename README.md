@@ -58,7 +58,10 @@ DB_PASSWORD=sua_senha
 DB_HOST=localhost
 DB_NAME=usina_solar
 JWT_SECRET=sua_chave_secreta
+CORS_ALLOW_ORIGINS=http://localhost:5173
 ```
+
+Você pode copiar de `.env.example` para `.env` e ajustar os valores.
 
 ### Banco de dados
 
@@ -99,6 +102,12 @@ npm install
 npm run dev
 ```
 
+No frontend, crie `frontend/.env` a partir de `frontend/.env.example`:
+
+```env
+VITE_API_URL=http://localhost:8080
+```
+
 ## Rodando
 
 ```bash
@@ -135,9 +144,9 @@ cd frontend && npm run dev
 |--------|------|-----------|
 | GET | `/inversores` | Lista todos |
 | GET | `/inversores/:id` | Busca por ID |
-| POST | `/inversores` | Cria novo |
-| PUT | `/inversores/:id` | Atualiza |
-| DELETE | `/inversores/:id` | Deleta |
+| POST | `/inversores` | Cria novo *(admin)* |
+| PUT | `/inversores/:id` | Atualiza *(admin)* |
+| DELETE | `/inversores/:id` | Deleta *(admin)* |
 
 ### Medidas *(requer JWT)*
 
@@ -146,9 +155,9 @@ cd frontend && npm run dev
 | GET | `/medidas` | Lista todas |
 | GET | `/medidas/:id` | Busca por ID |
 | GET | `/medidas/inversor/:inversor_id` | Medidas de um inversor |
-| POST | `/medidas` | Cria nova |
-| PUT | `/medidas/:id` | Atualiza |
-| DELETE | `/medidas/:id` | Deleta |
+| POST | `/medidas` | Cria nova *(admin)* |
+| PUT | `/medidas/:id` | Atualiza *(admin)* |
+| DELETE | `/medidas/:id` | Deleta *(admin)* |
 
 ## Páginas
 

@@ -19,9 +19,9 @@ func SetupRoutes(r *gin.Engine) {
 	{
 		inversores.GET("", handlers.ListarInversores)
 		inversores.GET("/:id", handlers.BuscarInversor)
-		inversores.POST("", handlers.CriarInversor)
-		inversores.PUT("/:id", handlers.AtualizarInversor)
-		inversores.DELETE("/:id", handlers.DeletarInversor)
+		inversores.POST("", middleware.RequireRole("admin"), handlers.CriarInversor)
+		inversores.PUT("/:id", middleware.RequireRole("admin"), handlers.AtualizarInversor)
+		inversores.DELETE("/:id", middleware.RequireRole("admin"), handlers.DeletarInversor)
 	}
 
 	medidas := auth.Group("/medidas")
@@ -29,9 +29,14 @@ func SetupRoutes(r *gin.Engine) {
 		medidas.GET("", handlers.ListarMedidas)
 		medidas.GET("/:id", handlers.BuscarMedida)
 		medidas.GET("/inversor/:inversor_id", handlers.ListarMedidasPorInversor)
-		medidas.POST("", handlers.CriarMedida)
-		medidas.PUT("/:id", handlers.AtualizarMedida)
-		medidas.DELETE("/:id", handlers.DeletarMedida)
+		medidas.POST("", middleware.RequireRole("admin"), handlers.CriarMedida)
+		medidas.PUT("/:id", middleware.RequireRole("admin"), handlers.AtualizarMedida)
+		medidas.DELETE("/:id", middleware.RequireRole("admin"), handlers.DeletarMedida)
+	}
+
+	relatorios := auth.Group("/relatorios")
+	{
+		relatorios.GET("/mensais", handlers.ListarRelatoriosMensais)
 	}
 
 	r.GET("/swagger/*any", ginSwagger.WrapHandler(swaggerFiles.Handler))
