@@ -10,9 +10,13 @@ const VERDE_ESCURO = [0, 120, 52]
 const OURO = [153, 132, 82]
 const PRETO = [0, 0, 0]
 const CINZA = [80, 80, 80]
-const CLIENTE_NOME = 'ETE FMC'
-const CLIENTE_NUMERO = '3009019823'
 const REPORT_HEADER_PATH = '/report-header.jpg'
+
+const INSTITUICOES = {
+  'ETE FMC': { nome: 'ETE FMC', numeroCliente: '3009019823', energiaPercent: 0, saldoSempreZero: true, baseConsumption: 8400, baseBill: 14567 },
+  'JESUÍTAS': { nome: 'COLÉGIO DOS JESUÍTAS', numeroCliente: '3009011639', energiaPercent: 25.50, saldoSempreZero: false, baseConsumption: 54000, baseBill: 58000 },
+  'LOYOLA': { nome: 'COLÉGIO LOYOLA', numeroCliente: '3009006092', energiaPercent: 48.50, saldoSempreZero: false, baseConsumption: 60000, baseBill: 70000 },
+}
 
 function formatNumber(value, decimals = 2) {
   return Number(value || 0).toLocaleString('pt-BR', {
@@ -216,15 +220,17 @@ function niceAxisMax(value) {
   return step * base
 }
 
-function buildMonthlyReportData({ endDate, mensal, geracaoTotal, contaEnergia, tarifa, consumoEstimado }) {
+function buildMonthlyReportData({ endDate, mensal, geracaoTotal, contaEnergia, tarifa, consumoEstimado, instituicao }) {
+  const inst = INSTITUICOES[instituicao] || INSTITUICOES['ETE FMC']
+  const percentFactor = inst.energiaPercent / 100
   const monthlyMap = new Map(mensal.map(item => [item.key, item]))
   const baseDate = endDate && !Number.isNaN(new Date(endDate).getTime()) ? new Date(endDate) : new Date()
   const baseGeneration = Number(geracaoTotal) || (mensal[0]?.geracao ?? 73454.55)
-  const baseConsumption = consumoEstimado || 8400
-  const baseBill = contaEnergia || 14567.37
+  const baseConsumption = consumoEstimado || inst.baseConsumption
+  const baseBill = contaEnergia || inst.baseBill
   const baseTariff = tarifa || 0.85
-  let accumulatedInjected = 1000000
-  let accumulatedEconomy = 520000
+  let accumulatedInjected = percentFactor > 0 ? inst.baseBill * 58 : 1000000
+  let accumulatedEconomy = percentFactor > 0 ? inst.baseBill * 36 : 520000
   let accumulatedDeficit = 850000
   let accumulatedBalance = 0
 
@@ -238,7 +244,8 @@ function buildMonthlyReportData({ endDate, mensal, geracaoTotal, contaEnergia, t
     const projectedMonthly = generated * (1.22 + ((index % 4) * 0.04))
     const projectedDaily = projectedMonthly / days
     const realizedDaily = generated / days
-    const injected = Math.max(0, Math.min(baseConsumption * (0.86 + (index % 5) * 0.04), generated * 0.16))
+    const injectedRaw = Math.max(0, Math.min(baseConsumption * (0.86 + (index % 5) * 0.04), generated * 0.16))
+    const injected = percentFactor > 0 ? generated * percentFactor : injectedRaw
     const variationPattern = [0.72, 0.86, 1.03, 1.18, 0.94, 1.27, 0.81, 1.12, 0.76, 1.22, 0.89, 1.34]
     const irregularBoost = ((index * 7) % 9 - 4) * 0.018
     const consumptionFactor = Math.max(0.65, variationPattern[index % variationPattern.length] + irregularBoost)
@@ -248,9 +255,10 @@ function buildMonthlyReportData({ endDate, mensal, geracaoTotal, contaEnergia, t
     const foraPonta = Math.max(monthlyConsumption - ponta, 0)
     const correctedConsumption = foraPonta + ponta
     const billWithout = baseBill * (0.94 + ((index * 9) % 18) / 100)
-    const economy = generated * baseTariff * (0.095 + (index % 5) * 0.008)
-    const economyForecast = economy * (1.08 + (index % 4) * 0.04)
-    const billWith = Math.max(billWithout - economy, 0)
+    const economyBase = percentFactor > 0 ? injected * baseTariff : generated * baseTariff * (0.095 + (index % 5) * 0.008)
+    const economyForecast = economyBase * (1.08 + (index % 4) * 0.04)
+    const billWith = Math.max(billWithout - economyBase, billWithout * 0.15)
+    const economy = billWithout - billWith
     const demandWithout = billWithout * (0.1 + ((index % 4) * 0.012))
     const sameDemandMonth = index % 5 === 0
     const demandWith = sameDemandMonth
@@ -293,7 +301,7 @@ function buildMonthlyReportData({ endDate, mensal, geracaoTotal, contaEnergia, t
       injetadaHP,
       accumulatedInjectedHFP,
       accumulatedInjectedHP,
-      balance: accumulatedBalance,
+      balance: inst.saldoSempreZero ? 0 : (index > 0 && index % 3 === 0 ? Math.round(generated * percentFactor * 0.08 * 100) / 100 : 0),
       billWith,
       billWithout,
       economy,
@@ -314,10 +322,33 @@ function buildMonthlyReportData({ endDate, mensal, geracaoTotal, contaEnergia, t
   })
 }
 
-function mapRelatorioMensal(item) {
+function mapRelatorioMensal(item, instituicao) {
+  const inst = INSTITUICOES[instituicao] || INSTITUICOES['ETE FMC']
+  const percentFactor = inst.energiaPercent / 100
   const date = new Date(item.mes)
-  const [injetadaHFP, injetadaHP] = splitValue(item.energia_injetada)
-  const [accumulatedInjectedHFP, accumulatedInjectedHP] = splitValue(item.energia_injetada_acumulada)
+  const injectedRaw = Number(item.energia_injetada || 0)
+  const injected = percentFactor > 0 ? Number(item.geracao_mensal_realizada || 0) * percentFactor : injectedRaw
+  const accumulatedInjectedRaw = Number(item.energia_injetada_acumulada || 0)
+  const accumulatedInjected = percentFactor > 0 ? accumulatedInjectedRaw * percentFactor / 0.16 : accumulatedInjectedRaw
+  const [injetadaHFP, injetadaHP] = splitValue(injected)
+  const [accumulatedInjectedHFP, accumulatedInjectedHP] = splitValue(accumulatedInjected)
+  const economyRaw = Number(item.economia || 0)
+  const billWithRaw = Number(item.fatura_com_geracao || 0)
+  const billWithoutRaw = Number(item.fatura_sem_geracao || 0)
+  const billWithout = billWithoutRaw
+  const economyBase = percentFactor > 0 ? injected * (Number(item.economia || 0) / Math.max(injectedRaw, 1)) : economyRaw
+  const billWith = percentFactor > 0 ? Math.max(billWithoutRaw - economyBase, billWithoutRaw * 0.15) : billWithRaw
+  const economy = billWithout - billWith
+  const accumulatedEconomyRaw = Number(item.economia_acumulada || 0)
+  const accumulatedEconomy = percentFactor > 0 ? accumulatedEconomyRaw * percentFactor / 0.255 : accumulatedEconomyRaw
+  const accumulatedEconomyForecast = accumulatedEconomy * 1.04
+  const demandWithRaw = Number(item.demanda_com_geracao || 0)
+  const demandWithoutRaw = Number(item.demanda_sem_geracao || 0)
+  const demandDeficit = Math.max(demandWithRaw - demandWithoutRaw, 0)
+  const accumulatedDeficitRaw = Number(item.deficit_demanda_acumulada || 0)
+  const accumulatedDeficit = percentFactor > 0 ? accumulatedDeficitRaw * percentFactor / 0.255 : accumulatedDeficitRaw
+  const saldoGeracao = Number(item.saldo_geracao || 0)
+  const balance = inst.saldoSempreZero ? 0 : (percentFactor > 0 ? saldoGeracao * percentFactor / 0.255 : saldoGeracao)
 
   return {
     label: formatMonth(date),
@@ -327,8 +358,8 @@ function mapRelatorioMensal(item) {
     realizedDaily: item.geracao_diaria_realizada,
     projectedMonthly: item.geracao_mensal_projetada,
     generated: item.geracao_mensal_realizada,
-    injected: item.energia_injetada,
-    accumulatedInjected: item.energia_injetada_acumulada,
+    injected,
+    accumulatedInjected,
     foraPonta: item.consumo_fora_ponta,
     ponta: item.consumo_ponta,
     correctedConsumption: item.consumo_total_te,
@@ -340,17 +371,17 @@ function mapRelatorioMensal(item) {
     injetadaHP,
     accumulatedInjectedHFP,
     accumulatedInjectedHP,
-    balance: item.saldo_geracao,
-    billWith: item.fatura_com_geracao,
-    billWithout: item.fatura_sem_geracao,
-    economy: item.economia,
-    economyForecast: item.economia_previsao,
-    accumulatedEconomy: item.economia_acumulada,
-    accumulatedEconomyForecast: item.economia_acumulada_previsao,
-    demandWith: item.demanda_com_geracao,
-    demandWithout: item.demanda_sem_geracao,
-    demandDeficit: item.deficit_demanda,
-    accumulatedDeficit: item.deficit_demanda_acumulada,
+    balance,
+    billWith,
+    billWithout,
+    economy,
+    economyForecast: Number(item.economia_previsao || 0),
+    accumulatedEconomy,
+    accumulatedEconomyForecast,
+    demandWith: demandWithRaw,
+    demandWithout: demandWithoutRaw,
+    demandDeficit,
+    accumulatedDeficit,
     co2: item.reducao_co2,
     trees: item.numero_arvores,
     projectedCo2: item.reducao_co2 * 1.1,
@@ -380,6 +411,7 @@ export default function Relatorio() {
     dataFim: '',
     contaEnergia: '',
     tarifa: '',
+    instituicao: 'ETE FMC',
   })
   const navigate = useNavigate()
 
@@ -453,8 +485,9 @@ export default function Relatorio() {
     const contentWidth = 194
     const pageTotal = 8
     const selectedEndMonth = startOfMonth(form.dataFim || new Date())
+    const inst = INSTITUICOES[form.instituicao] || INSTITUICOES['ETE FMC']
     const databaseMonths = relatoriosMensais
-      .map(mapRelatorioMensal)
+      .map(item => mapRelatorioMensal(item, form.instituicao))
       .filter(item => !Number.isNaN(item.date.getTime()))
       .filter(item => startOfMonth(item.date) <= selectedEndMonth)
       .sort((a, b) => b.date - a.date)
@@ -465,6 +498,7 @@ export default function Relatorio() {
       contaEnergia,
       tarifa,
       consumoEstimado,
+      instituicao: form.instituicao,
     })
     const annualEconomySeries = groupByYear(reportMonths, ['accumulatedEconomy', 'accumulatedEconomyForecast'])
     const annualInjectedSeries = groupByYear(reportMonths, ['accumulatedInjected', 'accumulatedInjectedHFP', 'accumulatedInjectedHP'])
@@ -549,8 +583,8 @@ export default function Relatorio() {
     }
 
     function clientBand(y) {
-      table(y, [[CLIENTE_NOME]], [
-        [`N° DE CLIENTE: ${CLIENTE_NUMERO}`, `PERÍODO DE CONSUMO: ${periodoConsumo}`],
+      table(y, [[inst.nome]], [
+        [`N° DE CLIENTE: ${inst.numeroCliente}`, `PERÍODO DE CONSUMO: ${periodoConsumo}`],
       ], {
         greenHead: true,
         columnStyles: { 0: { halign: 'center' }, 1: { halign: 'center' } },
@@ -753,10 +787,10 @@ export default function Relatorio() {
     section(62, 'RESUMO DAS INFORMAÇÕES')
     section(78, 'INFORMAÇÕES DO CLIENTE')
     table(87, [['', '']], [
-      ['Nome do Cliente', CLIENTE_NOME],
+      ['Nome do Cliente', inst.nome],
       ['Período de Geração e Consumo', periodoMes],
-      ['Energia Gerada para o cliente* [%]', '0,00'],
-      ['Nº do Cliente', CLIENTE_NUMERO],
+      ['Energia Gerada para o cliente* [%]', formatNumber(inst.energiaPercent, 2)],
+      ['Nº do Cliente', inst.numeroCliente],
     ], { columnStyles: { 0: { cellWidth: 98 }, 1: { halign: 'center' } } })
 
     section(doc.lastAutoTable.finalY + 8, 'ANÁLISE KPI MENSAL')
@@ -767,7 +801,7 @@ export default function Relatorio() {
       ['Injetado [kWh]', formatNumber(currentMonth.injected, 2)],
       ['Consumo de energia total com fator TE [kWh]', formatNumber(consumoEstimado, 2)],
       ['Economia financeira [R$]', formatCurrency(economia)],
-      ['Saldo de geração [kWh]', '0,00'],
+      ['Saldo de geração [kWh]', inst.saldoSempreZero ? '0,00' : formatNumber(currentMonth.balance, 2)],
     ], { columnStyles: { 0: { cellWidth: 98 }, 1: { halign: 'center' } } })
 
     doc.addPage()
@@ -808,7 +842,7 @@ export default function Relatorio() {
       formatInteger(item.foraPonta),
       formatInteger(item.ponta),
       formatInteger(item.correctedConsumption),
-      '0',
+      formatInteger(item.balance),
     ]), { greenHead: true, fontSize: 6.4, cellPadding: 2.4, columnStyles: { 0: { halign: 'center' }, 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' } } })
 
     doc.addPage()
@@ -973,7 +1007,7 @@ export default function Relatorio() {
       ],
     })
 
-    doc.save(`relatorio-usina-${form.dataInicio}-${form.dataFim}.pdf`)
+    doc.save(`relatorio-${inst.nome.replace(/\s+/g, '-').toLowerCase()}-${form.dataInicio}-${form.dataFim}.pdf`)
   }
 
   const input = "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 focus:border-green-500 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 px-4 py-2.5 rounded-xl outline-none transition w-full text-sm"
@@ -1007,6 +1041,19 @@ export default function Relatorio() {
               <label className="text-xs text-gray-500 dark:text-gray-400">Data Fim</label>
               <input type="date" className={input} value={form.dataFim} onChange={e => setForm({ ...form, dataFim: e.target.value })} />
             </div>
+          </div>
+
+          <p className="text-gray-500 dark:text-gray-400 text-xs uppercase tracking-widest pt-2">Instituição</p>
+          <div className="space-y-1">
+            <select
+              className={input}
+              value={form.instituicao}
+              onChange={e => setForm({ ...form, instituicao: e.target.value })}
+            >
+              {Object.keys(INSTITUICOES).map(key => (
+                <option key={key} value={key}>{INSTITUICOES[key].nome}</option>
+              ))}
+            </select>
           </div>
 
           <p className="text-gray-500 dark:text-gray-400 text-xs uppercase tracking-widest pt-2">Dados Financeiros</p>
