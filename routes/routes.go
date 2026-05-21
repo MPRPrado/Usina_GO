@@ -36,6 +36,7 @@ func SetupRoutes(r *gin.Engine) {
 
 	relatorios := auth.Group("/relatorios")
 	{
+		relatorios.GET("/opcoes", handlers.ListarOpcoesRelatorio)
 		relatorios.GET("/mensais", handlers.ListarRelatoriosMensais)
 	}
 

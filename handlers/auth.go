@@ -5,6 +5,7 @@ import (
 	"GoUsina/models"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
@@ -13,7 +14,7 @@ import (
 )
 
 type loginInput struct {
-	Email string `json:"email" binding:"required,email"`
+	Email string `json:"email" binding:"required"`
 	Senha string `json:"senha" binding:"required"`
 }
 
@@ -33,21 +34,34 @@ func Login(c *gin.Context) {
 		return
 	}
 
-	var usuario models.Usuario
-	if err := config.DB.Where("email = ?", input.Email).First(&usuario).Error; err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"erro": "credenciais inválidas"})
+	loginValue := strings.TrimSpace(input.Email)
+	var usuario models.SolarUsuario
+	if err := config.DB.
+		Where("email = ? OR usuario = ?", loginValue, loginValue).
+		First(&usuario).Error; err != nil {
+		c.JSON(http.StatusUnauthorized, gin.H{"erro": "credenciais invalidas"})
 		return
 	}
 
-	if err := bcrypt.CompareHashAndPassword([]byte(usuario.Senha), []byte(input.Senha)); err != nil {
-		c.JSON(http.StatusUnauthorized, gin.H{"erro": "credenciais inválidas"})
+	if !senhaConfere(usuario.Senha, input.Senha) {
+		c.JSON(http.StatusUnauthorized, gin.H{"erro": "credenciais invalidas"})
 		return
+	}
+
+	role := roleFromTipo(usuario.Tipo)
+	var localColetaID *int
+	if role != "admin" {
+		var permissao models.SolarUsuarioLocalColetaPermissao
+		if err := config.DB.Where("usuario_id = ?", usuario.ID).First(&permissao).Error; err == nil {
+			localColetaID = permissao.LocalColetaID
+		}
 	}
 
 	token := jwt.NewWithClaims(jwt.SigningMethodHS256, jwt.MapClaims{
-		"id":   usuario.ID,
-		"role": usuario.Role,
-		"exp":  time.Now().Add(24 * time.Hour).Unix(),
+		"id":              usuario.ID,
+		"role":            role,
+		"local_coleta_id": localColetaID,
+		"exp":             time.Now().Add(24 * time.Hour).Unix(),
 	})
 
 	tokenStr, err := token.SignedString([]byte(os.Getenv("JWT_SECRET")))
@@ -56,5 +70,17 @@ func Login(c *gin.Context) {
 		return
 	}
 
-	c.JSON(http.StatusOK, gin.H{"token": tokenStr, "role": usuario.Role})
+	c.JSON(http.StatusOK, gin.H{"token": tokenStr, "role": role, "local_coleta_id": localColetaID})
+}
+
+func senhaConfere(hashOuTexto, senha string) bool {
+	if hashOuTexto == senha {
+		return true
+	}
+
+	if strings.HasPrefix(hashOuTexto, "$2a$") || strings.HasPrefix(hashOuTexto, "$2b$") || strings.HasPrefix(hashOuTexto, "$2y$") {
+		return bcrypt.CompareHashAndPassword([]byte(hashOuTexto), []byte(senha)) == nil
+	}
+
+	return false
 }

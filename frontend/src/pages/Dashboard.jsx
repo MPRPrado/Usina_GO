@@ -4,8 +4,10 @@ import { useNavigate } from 'react-router-dom'
 import api from '../services/api'
 import ThemeToggle from '../components/ThemeToggle'
 
+const PAGE_SIZE = 25
+
 function Paginacao({ pagina, total, setPagina }) {
-  const totalPaginas = Math.ceil(total / 25)
+  const totalPaginas = Math.ceil(total / PAGE_SIZE)
   if (totalPaginas <= 1) return null
   return (
     <div className="flex items-center justify-between mt-4">
@@ -27,18 +29,26 @@ function Paginacao({ pagina, total, setPagina }) {
 export default function Dashboard() {
   const [inversores, setInversores] = useState([])
   const [medidas, setMedidas] = useState([])
+  const [totalMedidas, setTotalMedidas] = useState(0)
   const [relatoriosMensais, setRelatoriosMensais] = useState([])
   const [pagina, setPagina] = useState(1)
   const { logout, isAdmin } = useAuth()
   const navigate = useNavigate()
 
-  function carregar() {
+  function carregarResumo() {
     api.get('/inversores').then(r => setInversores(r.data))
-    api.get('/medidas').then(r => setMedidas(r.data))
     api.get('/relatorios/mensais').then(r => setRelatoriosMensais(r.data)).catch(() => setRelatoriosMensais([]))
   }
 
-  useEffect(() => { carregar() }, [])
+  function carregarMedidas(page = 1) {
+    api.get('/medidas', { params: { page, limit: PAGE_SIZE } }).then((r) => {
+      setMedidas(Array.isArray(r.data) ? r.data : [])
+      setTotalMedidas(Number(r.headers['x-total-count'] || r.data?.length || 0))
+    })
+  }
+
+  useEffect(() => { carregarResumo() }, [])
+  useEffect(() => { carregarMedidas(pagina) }, [pagina])
 
   const totalGeracaoRelatorio = relatoriosMensais.reduce((s, m) => s + Number(m.geracao_mensal_realizada || 0), 0)
   const totalGeracaoMedidas = medidas.reduce((s, m) => s + Number(m.geracao_kwh || 0), 0)
@@ -106,7 +116,7 @@ export default function Dashboard() {
         <section>
           <div className="flex justify-between items-center mb-3">
             <h2 className="text-base font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">Medidas Recentes</h2>
-            <button onClick={() => { setPagina(1); carregar() }} className="bg-white dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white px-3 py-1.5 rounded-xl text-xs transition">↻ Atualizar</button>
+            <button onClick={() => { setPagina(1); carregarResumo(); carregarMedidas(1) }} className="bg-white dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white px-3 py-1.5 rounded-xl text-xs transition">↻ Atualizar</button>
           </div>
           <div className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-2xl overflow-x-auto">
             <table className="w-full text-sm min-w-[600px]">
@@ -120,7 +130,7 @@ export default function Dashboard() {
                 </tr>
               </thead>
               <tbody>
-                {medidas.slice((pagina - 1) * 25, pagina * 25).map((m, i) => (
+                {medidas.map((m, i) => (
                   <tr key={m.id} className={`border-t border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 transition ${i % 2 === 0 ? '' : 'bg-gray-50 dark:bg-gray-900/50'}`}>
                     <td className="p-4 text-gray-500 dark:text-gray-400">{m.id}</td>
                     <td className="p-4 font-medium dark:text-white">{m.inversor_id}</td>
@@ -132,7 +142,7 @@ export default function Dashboard() {
               </tbody>
             </table>
           </div>
-          <Paginacao pagina={pagina} total={medidas.length} setPagina={setPagina} />
+          <Paginacao pagina={pagina} total={totalMedidas} setPagina={setPagina} />
         </section>
 
       </div>

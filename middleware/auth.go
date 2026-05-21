@@ -46,6 +46,7 @@ func AuthJWT() gin.HandlerFunc {
 
 		c.Set("usuario_id", claims["id"])
 		c.Set("role", claims["role"])
+		c.Set("local_coleta_id", claims["local_coleta_id"])
 		c.Next()
 	}
 }

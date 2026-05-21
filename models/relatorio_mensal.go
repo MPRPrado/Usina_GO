@@ -7,6 +7,9 @@ type RelatorioMensal struct {
 	Mes                         time.Time `gorm:"type:date;not null;uniqueIndex" json:"mes"`
 	Cliente                     string    `gorm:"size:120;not null" json:"cliente"`
 	NumeroCliente               string    `gorm:"size:30;not null" json:"numero_cliente"`
+	LocalColetaID               *int      `gorm:"-" json:"local_coleta_id,omitempty"`
+	ColetorVirtualID            *int      `gorm:"-" json:"coletor_virtual_id,omitempty"`
+	UsinaNome                   string    `gorm:"-" json:"usina_nome,omitempty"`
 	GeracaoDiariaProjetada      float64   `gorm:"type:decimal(12,2);not null" json:"geracao_diaria_projetada"`
 	GeracaoDiariaRealizada      float64   `gorm:"type:decimal(12,2);not null" json:"geracao_diaria_realizada"`
 	GeracaoMensalProjetada      float64   `gorm:"type:decimal(12,2);not null" json:"geracao_mensal_projetada"`

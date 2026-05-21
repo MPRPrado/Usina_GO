@@ -70,8 +70,16 @@ export default function Graficos() {
   const gridColor = dark ? '#1e293b' : '#e2e8f0'
 
   useEffect(() => {
+    const start = new Date()
+    start.setDate(start.getDate() - 90)
+
     Promise.all([
-      api.get('/medidas'),
+      api.get('/medidas', {
+        params: {
+          data_inicio: start.toISOString().slice(0, 10),
+          limit: 3000,
+        },
+      }),
       api.get('/relatorios/mensais').catch(() => ({ data: [] })),
     ]).then(([medidasResponse, relatoriosResponse]) => {
       const medidasData = medidasResponse.data || []

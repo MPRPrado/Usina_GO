@@ -4,8 +4,10 @@ import { useAuth } from '../../context/useAuth'
 import api from '../../services/api'
 import ThemeToggle from '../../components/ThemeToggle'
 
+const PAGE_SIZE = 25
+
 function Paginacao({ pagina, total, setPagina }) {
-  const totalPaginas = Math.ceil(total / 25)
+  const totalPaginas = Math.ceil(total / PAGE_SIZE)
   if (totalPaginas <= 1) return null
   return (
     <div className="flex items-center justify-between mt-4">
@@ -27,6 +29,7 @@ function Paginacao({ pagina, total, setPagina }) {
 export default function Admin() {
   const [inversores, setInversores] = useState([])
   const [medidas, setMedidas] = useState([])
+  const [totalMedidas, setTotalMedidas] = useState(0)
   const [formInversor, setFormInversor] = useState({ nome: '', localizacao: '' })
   const [formMedida, setFormMedida] = useState({ inversor_id: '', potencia_kw: '', geracao_kwh: '' })
   const [editInversor, setEditInversor] = useState(null)
@@ -35,13 +38,19 @@ export default function Admin() {
   const { logout } = useAuth()
   const navigate = useNavigate()
 
-  async function carregar() {
-    const [inv, med] = await Promise.all([api.get('/inversores'), api.get('/medidas')])
+  async function carregarInversores() {
+    const inv = await api.get('/inversores')
     setInversores(inv.data)
-    setMedidas(med.data)
   }
 
-  useEffect(() => { carregar() }, [])
+  async function carregarMedidas(page = 1) {
+    const med = await api.get('/medidas', { params: { page, limit: PAGE_SIZE } })
+    setMedidas(Array.isArray(med.data) ? med.data : [])
+    setTotalMedidas(Number(med.headers['x-total-count'] || med.data?.length || 0))
+  }
+
+  useEffect(() => { carregarInversores() }, [])
+  useEffect(() => { carregarMedidas(pagina) }, [pagina])
 
   async function salvarInversor(e) {
     e.preventDefault()
@@ -52,7 +61,7 @@ export default function Admin() {
       await api.post('/inversores', formInversor)
     }
     setFormInversor({ nome: '', localizacao: '' })
-    carregar()
+    await carregarInversores()
   }
 
   async function salvarMedida(e) {
@@ -65,7 +74,7 @@ export default function Admin() {
       await api.post('/medidas', payload)
     }
     setFormMedida({ inversor_id: '', potencia_kw: '', geracao_kwh: '' })
-    carregar()
+    await carregarMedidas(pagina)
   }
 
   function iniciarEditInversor(inv) {
@@ -80,12 +89,12 @@ export default function Admin() {
 
   async function deletarInversor(id) {
     await api.delete(`/inversores/${id}`)
-    carregar()
+    await carregarInversores()
   }
 
   async function deletarMedida(id) {
     await api.delete(`/medidas/${id}`)
-    carregar()
+    await carregarMedidas(pagina)
   }
 
   const input = "bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 focus:border-green-500 text-gray-900 dark:text-white placeholder:text-gray-500 dark:placeholder:text-gray-400 px-3 py-2 rounded-xl outline-none transition w-full text-sm"
@@ -153,7 +162,7 @@ export default function Admin() {
         <section>
           <div className="flex justify-between items-center mb-3">
             <h2 className="text-base font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-widest">Medidas</h2>
-            <button onClick={() => { setPagina(1); carregar() }} className="bg-white dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white px-3 py-1.5 rounded-xl text-xs transition">↻ Atualizar</button>
+            <button onClick={() => { setPagina(1); carregarInversores(); carregarMedidas(1) }} className="bg-white dark:bg-gray-900 hover:bg-gray-100 dark:hover:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white px-3 py-1.5 rounded-xl text-xs transition">↻ Atualizar</button>
           </div>
           <form onSubmit={salvarMedida} className="flex flex-wrap gap-3 mb-4">
             <input placeholder="Inversor ID" type="number" className={input} value={formMedida.inversor_id} onChange={e => setFormMedida({ ...formMedida, inversor_id: e.target.value })} required />
@@ -182,7 +191,7 @@ export default function Admin() {
                 </tr>
               </thead>
               <tbody>
-                {medidas.slice((pagina - 1) * 25, pagina * 25).map(m => (
+                {medidas.map(m => (
                   <tr key={m.id} className="border-t border-gray-100 dark:border-gray-800 hover:bg-gray-50 dark:hover:bg-gray-800 transition">
                     <td className="p-3 text-gray-500 dark:text-gray-400">{m.id}</td>
                     <td className="p-3 font-medium dark:text-white">{m.inversor_id}</td>
@@ -200,7 +209,7 @@ export default function Admin() {
               </tbody>
             </table>
           </div>
-          <Paginacao pagina={pagina} total={medidas.length} setPagina={setPagina} />
+          <Paginacao pagina={pagina} total={totalMedidas} setPagina={setPagina} />
         </section>
 
       </div>

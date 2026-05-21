@@ -1,6 +1,10 @@
 import axios from 'axios'
 
-const baseURL = import.meta.env.VITE_API_URL || 'http://localhost:8080'
+const hostname = typeof window !== 'undefined' ? window.location.hostname : 'localhost'
+const baseURL = import.meta.env.VITE_API_URL ||
+  (hostname === 'localhost' || hostname === '127.0.0.1'
+    ? 'http://localhost:8080'
+    : `http://${hostname}:8080`)
 
 const api = axios.create({
   baseURL,

@@ -1,176 +1,251 @@
 # GoUsina
 
-Sistema de monitoramento da **Usina Solar Padre Furusawa**, desenvolvido pelo **CEDEN — Centro de Desenvolvimento e Negócios da ETE FMC**.
+Sistema de monitoramento de usinas solares com backend em Go e frontend em React.
 
-## Tecnologias
+Hoje o projeto está configurado para rodar com PostgreSQL por padrão e usa uma seed principal para popular a base de desenvolvimento com usinas, usuários, inversores, medições, gráficos e dados de relatório.
+
+## Stack
 
 ### Backend
-- [Go](https://golang.org/)
-- [Gin](https://github.com/gin-gonic/gin) — router
-- [GORM](https://gorm.io/) — ORM
-- [MySQL](https://www.mysql.com/) — banco de dados
-- [JWT](https://github.com/golang-jwt/jwt) — autenticação
-- [bcrypt](https://pkg.go.dev/golang.org/x/crypto/bcrypt) — hash de senhas
-- [Swagger](https://swagger.io/) — documentação
+- Go
+- Gin
+- GORM
+- PostgreSQL
+- JWT
+- Swagger
 
 ### Frontend
-- [React](https://react.dev/)
-- [Vite](https://vitejs.dev/)
-- [Tailwind CSS](https://tailwindcss.com/)
-- [Recharts](https://recharts.org/) — gráficos
-- [jsPDF](https://github.com/parallax/jsPDF) — geração de relatórios PDF
-- [Axios](https://axios-http.com/)
+- React
+- Vite
+- Tailwind CSS
+- Recharts
+- jsPDF
+- Axios
 
 ## Estrutura
 
-```
+```text
 Usina_Go/
-├── config/         # Conexão com banco de dados
-├── handlers/       # Handlers HTTP (inversores, medidas, auth, stats)
-├── middleware/     # Middleware JWT
-├── models/         # Models GORM
-├── routes/         # Definição de rotas
-├── frontend/       # Aplicação React
+├── config/              # Conexão com banco e helpers de dialeto
+├── docs/                # Swagger gerado
+├── handlers/            # Regras HTTP da API
+├── middleware/          # JWT e autorização por role
+├── models/              # Models GORM e compatibilidade com o schema solar_teste
+├── routes/              # Rotas do backend
+├── scripts/
+│   └── seed.go          # Seed principal do PostgreSQL
+├── scripts_guardados/   # Seeds e scripts antigos arquivados
+├── frontend/            # Aplicação React/Vite
+│   ├── public/
 │   └── src/
-│       ├── pages/  # LandingPage, Login, Dashboard, Admin, Graficos, Relatorio
-│       ├── components/
-│       ├── context/
-│       └── services/
 ├── .env
-└── main.go
+├── .env.example
+├── go.mod
+├── main.go
+└── README.md
+```
+
+## Banco de dados
+
+O backend está preparado para usar PostgreSQL por padrão.
+
+Base esperada no ambiente local:
+
+- banco: `solar_teste_post`
+- usuário padrão usado nos exemplos: `postgres`
+
+Se você estiver começando do zero, importe primeiro o schema PostgreSQL e depois rode a seed principal.
+
+## Configuração
+
+Crie o arquivo `.env` na raiz a partir de `.env.example`.
+
+Exemplo:
+
+```env
+DB_DRIVER=postgres
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=sua_senha
+POSTGRES_DB=solar_teste_post
+POSTGRES_SSLMODE=disable
+JWT_SECRET=sua_chave_super_secreta
+CORS_ALLOW_ORIGINS=http://localhost:5173
+```
+
+No frontend, use `frontend/.env` com:
+
+```env
+VITE_API_URL=http://localhost:8080
 ```
 
 ## Instalação
 
 ### Backend
 
+Na raiz do projeto:
+
 ```bash
-git clone https://github.com/seu-usuario/GoUsina.git
-cd GoUsina
 go mod download
-```
-
-Configure o `.env` na raiz:
-
-```env
-DB_USER=root
-DB_PASSWORD=sua_senha
-DB_HOST=localhost
-DB_NAME=usina_solar
-JWT_SECRET=sua_chave_secreta
-CORS_ALLOW_ORIGINS=http://localhost:5173
-```
-
-Você pode copiar de `.env.example` para `.env` e ajustar os valores.
-
-### Banco de dados
-
-Execute o script SQL para criar as tabelas e popular os dados iniciais:
-
-```sql
-CREATE DATABASE IF NOT EXISTS usina_solar;
-USE usina_solar;
-
-CREATE TABLE inversores (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    nome VARCHAR(100) NOT NULL,
-    localizacao VARCHAR(150) NOT NULL
-);
-
-CREATE TABLE medidas (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    inversor_id INT NOT NULL,
-    potencia_kw DECIMAL(10,2) NOT NULL,
-    geracao_kwh DECIMAL(12,2) NOT NULL,
-    data DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    CONSTRAINT fk_medidas_inversor FOREIGN KEY (inversor_id) REFERENCES inversores(id)
-);
-
-CREATE TABLE usuarios (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    email VARCHAR(150) NOT NULL UNIQUE,
-    senha VARCHAR(255) NOT NULL,
-    role ENUM('admin', 'user') NOT NULL DEFAULT 'user'
-);
 ```
 
 ### Frontend
 
+Dentro da pasta `frontend`:
+
+```bash
+npm install
+```
+
+## Seed de desenvolvimento
+
+A seed principal do projeto está em:
+
+- [C:\Users\Matheus Prado\Desktop\Usina_Go\scripts\seed.go](C:\Users\Matheus Prado\Desktop\Usina_Go\scripts\seed.go)
+
+Para popular a base:
+
+```bash
+go run .\scripts\seed.go
+```
+
+Você também pode aumentar o volume de histórico com a variável `SEED_MONTHS`:
+
+```powershell
+$env:SEED_MONTHS=96
+go run .\scripts\seed.go
+```
+
+Os scripts antigos foram mantidos separados em:
+
+- [C:\Users\Matheus Prado\Desktop\Usina_Go\scripts_guardados](C:\Users\Matheus Prado\Desktop\Usina_Go\scripts_guardados)
+
+## Como rodar
+
+### Backend
+
+Na raiz do projeto:
+
+```bash
+go run main.go
+```
+
+### Frontend
+
+Em outro terminal:
+
 ```bash
 cd frontend
-npm install
 npm run dev
 ```
 
-No frontend, crie `frontend/.env` a partir de `frontend/.env.example`:
+## URLs locais
 
-```env
-VITE_API_URL=http://localhost:8080
+- Frontend: [http://localhost:5173](http://localhost:5173)
+- API: [http://localhost:8080](http://localhost:8080)
+- Swagger: [http://localhost:8080/swagger/index.html](http://localhost:8080/swagger/index.html)
+
+## Usuários criados pela seed
+
+### Administradores
+
+| Nome | Login | Senha | Papel |
+|---|---|---|---|
+| Administrador Global | `admin@solar.local` | `admin123` | admin |
+| Administrador CEDEN | `ceden@solar.local` | `ceden123` | admin |
+
+### Operadores por usina
+
+| Usina | Login | Senha |
+|---|---|---|
+| Usina Solar Padre Furusawa | `furusawa@solar.local` | `furusawa123` |
+| Usina Teresina | `teresina@solar.local` | `teresina123` |
+| Usina Bela Vista | `belavista@solar.local` | `belavista123` |
+| Usina Loyola | `loyolausina@solar.local` | `loyola123` |
+| Usina Serra Azul | `serraazul@solar.local` | `serraazul123` |
+| Usina Santa Clara | `santaclara@solar.local` | `santaclara123` |
+
+Observação:
+
+- administradores veem tudo;
+- operadores veem apenas os dados da usina vinculada.
+
+## Funcionalidades principais
+
+- login com JWT
+- dashboard com inversores e medidas recentes
+- gráficos de geração e potência
+- relatório PDF por usina e instituição
+- painel administrativo para inversores e medidas
+- paginação no endpoint de medidas
+- dados populados com histórico sintético para desenvolvimento
+
+## Rotas principais
+
+### Públicas
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `POST` | `/login` | autenticação |
+| `GET` | `/stats` | estatísticas públicas |
+
+### Protegidas
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `GET` | `/inversores` | lista inversores |
+| `GET` | `/medidas` | lista medidas paginadas |
+| `GET` | `/medidas/:id` | busca medida por ID |
+| `GET` | `/medidas/inversor/:inversor_id` | medidas por inversor |
+| `GET` | `/relatorios/opcoes` | opções de usina e instituição |
+| `GET` | `/relatorios/mensais` | dados mensais do relatório |
+
+### Protegidas e restritas a admin
+
+| Método | Rota | Descrição |
+|---|---|---|
+| `POST` | `/inversores` | cria inversor |
+| `PUT` | `/inversores/:id` | atualiza inversor |
+| `DELETE` | `/inversores/:id` | remove inversor |
+| `POST` | `/medidas` | cria medida |
+| `PUT` | `/medidas/:id` | atualiza medida |
+| `DELETE` | `/medidas/:id` | remove medida |
+
+## Paginação de medidas
+
+O endpoint `/medidas` aceita:
+
+- `page`
+- `limit`
+- `local_coleta_id`
+- `data_inicio`
+- `data_fim`
+
+E retorna os headers:
+
+- `X-Total-Count`
+- `X-Page`
+- `X-Limit`
+
+Exemplo:
+
+```text
+GET /medidas?page=1&limit=25
 ```
 
-## Rodando
+## Observações úteis
 
-```bash
-# Backend
-go run main.go
+- O comando `npm run dev` deve ser executado dentro de `frontend/`, não na raiz.
+- O projeto usa PostgreSQL por padrão, mas ainda preserva parte da compatibilidade de código com o schema legado.
+- O relatório foi ajustado para PostgreSQL e hoje usa consultas compatíveis com `EXTRACT(YEAR ...)` e `EXTRACT(MONTH ...)`.
 
-# Frontend (em outro terminal)
-cd frontend && npm run dev
-```
+## Estado atual do projeto
 
-- API: `http://localhost:8080`
-- Frontend: `http://localhost:5173`
-- Swagger: `http://localhost:8080/swagger/index.html`
+O fluxo principal de desenvolvimento hoje é:
 
-## Usuários padrão
-
-| Email | Senha | Role |
-|-------|-------|------|
-| admin@usina.com | admin | admin |
-| user@usina.com | 123456 | user |
-
-## Endpoints
-
-### Públicos
-
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| POST | `/login` | Autenticação, retorna JWT |
-| GET | `/stats` | Estatísticas públicas da usina |
-
-### Inversores *(requer JWT)*
-
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| GET | `/inversores` | Lista todos |
-| GET | `/inversores/:id` | Busca por ID |
-| POST | `/inversores` | Cria novo *(admin)* |
-| PUT | `/inversores/:id` | Atualiza *(admin)* |
-| DELETE | `/inversores/:id` | Deleta *(admin)* |
-
-### Medidas *(requer JWT)*
-
-| Método | Rota | Descrição |
-|--------|------|-----------|
-| GET | `/medidas` | Lista todas |
-| GET | `/medidas/:id` | Busca por ID |
-| GET | `/medidas/inversor/:inversor_id` | Medidas de um inversor |
-| POST | `/medidas` | Cria nova *(admin)* |
-| PUT | `/medidas/:id` | Atualiza *(admin)* |
-| DELETE | `/medidas/:id` | Deleta *(admin)* |
-
-## Páginas
-
-| Rota | Descrição | Acesso |
-|------|-----------|--------|
-| `/` | Landing page da usina | Público |
-| `/login` | Login | Público |
-| `/dashboard` | Dashboard com inversores e medidas | Autenticado |
-| `/graficos` | Gráficos de geração e potência | Autenticado |
-| `/relatorio` | Geração de relatório PDF | Autenticado |
-| `/admin` | Painel de gerenciamento | Admin |
-
----
-
-Desenvolvido pelo **CEDEN — ETE FMC**  
-(35) 3473-3600 · ramal 635 · ceden@etefmc.com.br
+1. importar o banco PostgreSQL;
+2. configurar `.env`;
+3. rodar `go run .\scripts\seed.go`;
+4. subir backend com `go run main.go`;
+5. subir frontend com `cd frontend` e `npm run dev`.
