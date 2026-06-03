@@ -20,6 +20,7 @@ type Config struct {
 	Label  string
 	Months int
 	Now    time.Time
+	Usinas []string
 }
 
 type usuarioSeed struct {
@@ -48,15 +49,18 @@ type instituicaoSeed struct {
 }
 
 type usinaSeed struct {
-	Menu         string
-	Nome         string
-	Descricao    string
-	Cidade       string
-	Latitude     string
-	Longitude    string
-	BaseGeracao  float64
-	Coletores    []coletorSeed
-	Instituicoes []instituicaoSeed
+	EmpresaNome   string
+	EmpresaDesc   string
+	EmpresaCidade string
+	Menu          string
+	Nome          string
+	Descricao     string
+	Cidade        string
+	Latitude      string
+	Longitude     string
+	BaseGeracao   float64
+	Coletores     []coletorSeed
+	Instituicoes  []instituicaoSeed
 }
 
 type catalogo struct {
@@ -89,14 +93,19 @@ func Run(db *gorm.DB, cfg Config) error {
 		return err
 	}
 
-	empresa, err := garantirEmpresa(db, cfg.Now)
-	if err != nil {
-		return err
+	usinas := filterUsinas(buildUsinas(), cfg.Usinas)
+	if len(usinas) == 0 {
+		return fmt.Errorf("nenhuma usina configurada para seed")
 	}
-
-	usinas := buildUsinas()
 	locaisPorNome := make(map[string]models.SolarLocalColeta, len(usinas))
+	empresasPorUsina := make(map[string]models.SolarEmpresa, len(usinas))
 	for _, usina := range usinas {
+		empresa, err := garantirEmpresa(db, usina, cfg.Now)
+		if err != nil {
+			return err
+		}
+		empresasPorUsina[usina.Nome] = empresa
+
 		local, err := garantirLocalColeta(db, empresa.ID, usina, cfg.Now)
 		if err != nil {
 			return err
@@ -104,7 +113,7 @@ func Run(db *gorm.DB, cfg Config) error {
 		locaisPorNome[usina.Nome] = local
 	}
 
-	usuarios, err := garantirUsuarios(db, empresa.ID, locaisPorNome, cfg.Now)
+	usuarios, err := garantirUsuarios(db, empresasPorUsina, locaisPorNome, cfg.Now)
 	if err != nil {
 		return err
 	}
@@ -195,6 +204,28 @@ func monthsFromEnv() int {
 	return value
 }
 
+func filterUsinas(all []usinaSeed, wanted []string) []usinaSeed {
+	if len(wanted) == 0 {
+		return all
+	}
+
+	allowed := make(map[string]struct{}, len(wanted))
+	for _, item := range wanted {
+		key := strings.ToLower(strings.TrimSpace(item))
+		if key != "" {
+			allowed[key] = struct{}{}
+		}
+	}
+
+	filtered := make([]usinaSeed, 0, len(all))
+	for _, item := range all {
+		if _, ok := allowed[strings.ToLower(strings.TrimSpace(item.Nome))]; ok {
+			filtered = append(filtered, item)
+		}
+	}
+	return filtered
+}
+
 func round(value float64) float64 {
 	return math.Round(value*100) / 100
 }
@@ -242,13 +273,16 @@ func stringPtrValue(value string) string { return value }
 func buildUsinas() []usinaSeed {
 	base := []usinaSeed{
 		{
-			Menu:        "usina-padre-furusawa",
-			Nome:        "Usina Solar Padre Furusawa",
-			Descricao:   "Usina principal de demonstracao da rede CEDEN",
-			Cidade:      "Lavras",
-			Latitude:    "-21.2456",
-			Longitude:   "-44.9998",
-			BaseGeracao: 73455,
+			EmpresaNome:   "ETE FMC",
+			EmpresaDesc:   "Escola Tecnica de Eletronica Francisco Moreira da Costa",
+			EmpresaCidade: "Santa Rita do Sapucai - MG",
+			Menu:          "usina-pe-furusawa",
+			Nome:          "Usina Solar Padre Furusawa",
+			Descricao:     "Usina solar localizada na ETE FMC",
+			Cidade:        "Santa Rita do Sapucai",
+			Latitude:      "-22.2539",
+			Longitude:     "-45.7033",
+			BaseGeracao:   73455,
 			Coletores: buildColetores("PF", []string{
 				"Setor Sudeste", "Setor Sul", "Subestacao Central", "Setor Leste",
 				"Setor Oeste", "Patio Tecnico", "Ala Norte", "Cobertura B",
@@ -262,13 +296,16 @@ func buildUsinas() []usinaSeed {
 			},
 		},
 		{
-			Menu:        "usina-teresina",
-			Nome:        "Usina Teresina",
-			Descricao:   "Usina exemplo para clientes do polo Teresina",
-			Cidade:      "Teresina",
-			Latitude:    "-5.0919",
-			Longitude:   "-42.8034",
-			BaseGeracao: 68120,
+			EmpresaNome:   "ASAV PI",
+			EmpresaDesc:   "Associacao Antonio Vieira - unidade Piaui",
+			EmpresaCidade: "Teresina - PI",
+			Menu:          "usina-teresina",
+			Nome:          "Usina Teresina",
+			Descricao:     "Usina solar da unidade Teresina",
+			Cidade:        "Teresina",
+			Latitude:      "-5.0919",
+			Longitude:     "-42.8034",
+			BaseGeracao:   68120,
 			Coletores: buildColetores("TER", []string{
 				"Ala Norte", "Ala Oeste", "Ala Sul", "Patio Central",
 				"Ala Leste", "Cobertura Clinica", "Subsolo", "Torre B",
@@ -281,13 +318,16 @@ func buildUsinas() []usinaSeed {
 			},
 		},
 		{
-			Menu:        "usina-bela-vista",
-			Nome:        "Usina Bela Vista",
-			Descricao:   "Usina exemplo para instituicoes da regiao Bela Vista",
-			Cidade:      "Bela Vista de Minas",
-			Latitude:    "-19.8305",
-			Longitude:   "-43.0918",
-			BaseGeracao: 59240,
+			EmpresaNome:   "Bela Vista",
+			EmpresaDesc:   "Unidade Bela Vista",
+			EmpresaCidade: "Bela Vista de Minas - MG",
+			Menu:          "usina-bela-vista",
+			Nome:          "Usina Bela Vista",
+			Descricao:     "Usina solar da unidade Bela Vista",
+			Cidade:        "Bela Vista de Minas",
+			Latitude:      "-19.8305",
+			Longitude:     "-43.0918",
+			BaseGeracao:   59240,
 			Coletores: buildColetores("BV", []string{
 				"Patio Alto", "Patio Central", "Patio Sul", "Ala Escolar",
 				"Reserva Tecnica", "Quadra Coberta", "Bloco A", "Bloco B",
@@ -297,60 +337,6 @@ func buildUsinas() []usinaSeed {
 				{Nome: "Condominio Bela Vista", NumeroCliente: "5002203302", FatorGeracao: 0.05, PercentualCliente: 0, ConsumoBase: 15750, FaturaBase: 19220, SaldoSempreZero: true},
 				{Nome: "Instituto Bela Vista", NumeroCliente: "5002203303", FatorGeracao: 0.11, PercentualCliente: 20.90, ConsumoBase: 19860, FaturaBase: 24610, SaldoSempreZero: false},
 				{Nome: "Mercado Bela Vista", NumeroCliente: "5002203304", FatorGeracao: 0.06, PercentualCliente: 10.10, ConsumoBase: 18320, FaturaBase: 21180, SaldoSempreZero: false},
-			},
-		},
-		{
-			Menu:        "usina-loyola",
-			Nome:        "Usina Loyola",
-			Descricao:   "Usina de apoio para campus educacional Loyola",
-			Cidade:      "Belo Horizonte",
-			Latitude:    "-19.9208",
-			Longitude:   "-43.9386",
-			BaseGeracao: 70510,
-			Coletores: buildColetores("LOY", []string{
-				"Predio Central", "Biblioteca", "Laboratorios", "Ginasio",
-				"Cantina", "Bloco Azul", "Bloco Verde", "Estacionamento",
-			}),
-			Instituicoes: []instituicaoSeed{
-				{Nome: "Campus Loyola", NumeroCliente: "6003304401", FatorGeracao: 0.16, PercentualCliente: 28.40, ConsumoBase: 49800, FaturaBase: 61230, SaldoSempreZero: false},
-				{Nome: "Colegio Infantil Loyola", NumeroCliente: "6003304402", FatorGeracao: 0.08, PercentualCliente: 12.60, ConsumoBase: 15600, FaturaBase: 18840, SaldoSempreZero: false},
-				{Nome: "Residencia Loyola", NumeroCliente: "6003304403", FatorGeracao: 0.04, PercentualCliente: 0, ConsumoBase: 11200, FaturaBase: 13920, SaldoSempreZero: true},
-			},
-		},
-		{
-			Menu:        "usina-serra-azul",
-			Nome:        "Usina Serra Azul",
-			Descricao:   "Usina de demonstracao para clientes industriais",
-			Cidade:      "Betim",
-			Latitude:    "-19.9675",
-			Longitude:   "-44.1983",
-			BaseGeracao: 84320,
-			Coletores: buildColetores("SAZ", []string{
-				"Galpao 1", "Galpao 2", "Galpao 3", "Patio de Cargas",
-				"Torre Administrativa", "Bloco Fundicao", "Subestacao A", "Subestacao B",
-			}),
-			Instituicoes: []instituicaoSeed{
-				{Nome: "Metalurgica Serra Azul", NumeroCliente: "7004405501", FatorGeracao: 0.19, PercentualCliente: 34.20, ConsumoBase: 68500, FaturaBase: 88900, SaldoSempreZero: false},
-				{Nome: "Centro Logistico Serra Azul", NumeroCliente: "7004405502", FatorGeracao: 0.09, PercentualCliente: 12.00, ConsumoBase: 42100, FaturaBase: 50340, SaldoSempreZero: false},
-				{Nome: "Escritorio Serra Azul", NumeroCliente: "7004405503", FatorGeracao: 0.04, PercentualCliente: 0, ConsumoBase: 9600, FaturaBase: 12210, SaldoSempreZero: true},
-			},
-		},
-		{
-			Menu:        "usina-santa-clara",
-			Nome:        "Usina Santa Clara",
-			Descricao:   "Usina de apoio para clientes de servicos e saude",
-			Cidade:      "Divinopolis",
-			Latitude:    "-20.1454",
-			Longitude:   "-44.8914",
-			BaseGeracao: 62410,
-			Coletores: buildColetores("SCL", []string{
-				"Bloco Clinico", "Bloco Cirurgico", "Predio Administrativo", "Laboratorio",
-				"UTI", "Cobertura Norte", "Cobertura Sul", "Casa de Maquinas",
-			}),
-			Instituicoes: []instituicaoSeed{
-				{Nome: "Hospital Santa Clara", NumeroCliente: "8005506601", FatorGeracao: 0.15, PercentualCliente: 26.70, ConsumoBase: 57200, FaturaBase: 72110, SaldoSempreZero: false},
-				{Nome: "Clinica Santa Clara", NumeroCliente: "8005506602", FatorGeracao: 0.06, PercentualCliente: 8.90, ConsumoBase: 18100, FaturaBase: 22430, SaldoSempreZero: false},
-				{Nome: "Farmacia Santa Clara", NumeroCliente: "8005506603", FatorGeracao: 0.03, PercentualCliente: 0, ConsumoBase: 8400, FaturaBase: 10120, SaldoSempreZero: true},
 			},
 		},
 	}
@@ -372,27 +358,31 @@ func buildColetores(prefix string, locais []string) []coletorSeed {
 	return seeds
 }
 
-func garantirEmpresa(db *gorm.DB, now time.Time) (models.SolarEmpresa, error) {
+func garantirEmpresa(db *gorm.DB, usina usinaSeed, now time.Time) (models.SolarEmpresa, error) {
 	var empresa models.SolarEmpresa
-	err := db.Where("nome = ?", "CEDEN").First(&empresa).Error
+	nomeEmpresa := usina.EmpresaNome
+	if strings.TrimSpace(nomeEmpresa) == "" {
+		nomeEmpresa = usina.Nome
+	}
+	err := db.Where("nome = ?", nomeEmpresa).First(&empresa).Error
 	if err == nil {
-		empresa.Descricao = "Centro de Desenvolvimento e Negocios"
-		empresa.Cidade = "Lavras"
+		empresa.Descricao = usina.EmpresaDesc
+		empresa.Cidade = usina.EmpresaCidade
 		empresa.Modified = &now
 		return empresa, db.Save(&empresa).Error
 	}
 
 	empresa = models.SolarEmpresa{
-		Nome:      "CEDEN",
-		Descricao: "Centro de Desenvolvimento e Negocios",
-		Cidade:    "Lavras",
+		Nome:      nomeEmpresa,
+		Descricao: usina.EmpresaDesc,
+		Cidade:    usina.EmpresaCidade,
 		Created:   &now,
 		Modified:  &now,
 	}
 	return empresa, db.Create(&empresa).Error
 }
 
-func garantirUsuarios(db *gorm.DB, empresaID int, locaisPorNome map[string]models.SolarLocalColeta, now time.Time) (map[string]seedUsuario, error) {
+func garantirUsuarios(db *gorm.DB, empresasPorUsina map[string]models.SolarEmpresa, locaisPorNome map[string]models.SolarLocalColeta, now time.Time) (map[string]seedUsuario, error) {
 	status := 1
 	colunas := 4
 	alterarSenha := 0
@@ -402,13 +392,29 @@ func garantirUsuarios(db *gorm.DB, empresaID int, locaisPorNome map[string]model
 		{Nome: "Operador Padre Furusawa", Usuario: "furusawa", Email: "furusawa@solar.local", Senha: "furusawa123", Tipo: 2, NomeUsina: "Usina Solar Padre Furusawa"},
 		{Nome: "Operador Teresina", Usuario: "teresina", Email: "teresina@solar.local", Senha: "teresina123", Tipo: 2, NomeUsina: "Usina Teresina"},
 		{Nome: "Operador Bela Vista", Usuario: "belavista", Email: "belavista@solar.local", Senha: "belavista123", Tipo: 2, NomeUsina: "Usina Bela Vista"},
-		{Nome: "Operador Loyola", Usuario: "loyolausina", Email: "loyolausina@solar.local", Senha: "loyola123", Tipo: 2, NomeUsina: "Usina Loyola"},
-		{Nome: "Operador Serra Azul", Usuario: "serraazul", Email: "serraazul@solar.local", Senha: "serraazul123", Tipo: 2, NomeUsina: "Usina Serra Azul"},
-		{Nome: "Operador Santa Clara", Usuario: "santaclara", Email: "santaclara@solar.local", Senha: "santaclara123", Tipo: 2, NomeUsina: "Usina Santa Clara"},
 	}
 
 	resultado := make(map[string]seedUsuario, len(usuarios))
 	for _, item := range usuarios {
+		if item.NomeUsina != "" {
+			if _, ok := locaisPorNome[item.NomeUsina]; !ok {
+				continue
+			}
+		}
+
+		empresaID := 0
+		if item.NomeUsina != "" {
+			if empresa, ok := empresasPorUsina[item.NomeUsina]; ok {
+				empresaID = empresa.ID
+			}
+		}
+		if empresaID == 0 {
+			for _, empresa := range empresasPorUsina {
+				empresaID = empresa.ID
+				break
+			}
+		}
+
 		hash, err := bcrypt.GenerateFromPassword([]byte(item.Senha), bcrypt.DefaultCost)
 		if err != nil {
 			return nil, err
@@ -477,12 +483,6 @@ func operadorKeyByUsina(nome string) string {
 		return "teresina"
 	case "Usina Bela Vista":
 		return "belavista"
-	case "Usina Loyola":
-		return "loyolausina"
-	case "Usina Serra Azul":
-		return "serraazul"
-	case "Usina Santa Clara":
-		return "santaclara"
 	default:
 		return ""
 	}
@@ -754,6 +754,22 @@ func garantirLocalColeta(db *gorm.DB, empresaID int, seed usinaSeed, now time.Ti
 		local.URL = fmt.Sprintf("https://monitor.local/%s", seed.Menu)
 		local.Modified = &now
 		return local, db.Save(&local).Error
+	}
+
+	var total int64
+	if err := db.Model(&models.SolarLocalColeta{}).Count(&total).Error; err == nil && total == 1 {
+		if err := db.First(&local).Error; err == nil {
+			local.Menu = seed.Menu
+			local.Nome = seed.Nome
+			local.Descricao = seed.Descricao
+			local.Cidade = seed.Cidade
+			local.Latitude = seed.Latitude
+			local.Longitude = seed.Longitude
+			local.EmpresaID = &empresaID
+			local.URL = fmt.Sprintf("https://monitor.local/%s", seed.Menu)
+			local.Modified = &now
+			return local, db.Save(&local).Error
+		}
 	}
 
 	tipo := 1

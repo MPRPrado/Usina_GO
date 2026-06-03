@@ -1,12 +1,14 @@
 package handlers
 
 import (
+	"GoUsina/config"
 	"errors"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 func unixMillisNow() int64 {
@@ -56,6 +58,19 @@ func currentRole(c *gin.Context) string {
 	roleValue, _ := c.Get("role")
 	role, _ := roleValue.(string)
 	return role
+}
+
+func currentDatabaseName(c *gin.Context) string {
+	value, _ := c.Get("db_name")
+	name, _ := value.(string)
+	return strings.TrimSpace(name)
+}
+
+func requestDB(c *gin.Context) *gorm.DB {
+	if db := config.GetDatabase(currentDatabaseName(c)); db != nil {
+		return db
+	}
+	return config.DB
 }
 
 func claimInt(value interface{}) *int {

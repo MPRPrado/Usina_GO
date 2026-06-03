@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 )
 
 type relatorioMensalAggRow struct {
@@ -83,6 +84,7 @@ type relatorioOpcaoUsina struct {
 }
 
 func ListarOpcoesRelatorio(c *gin.Context) {
+	db := requestDB(c)
 	localColetaID, err := scopedLocalColetaID(c, c.Query("local_coleta_id"))
 	if err != nil {
 		c.JSON(http.StatusForbidden, gin.H{"erro": "usuario sem usina vinculada"})
@@ -97,7 +99,7 @@ func ListarOpcoesRelatorio(c *gin.Context) {
 	}
 
 	var rows []relatorioOpcaoRow
-	err = config.DB.Raw(`
+	err = db.Raw(`
 		SELECT
 			COALESCE(cv.local_coleta_id, 0) AS local_coleta_id,
 			COALESCE(l.nome, 'Usina sem nome') AS usina_nome,
@@ -176,13 +178,14 @@ func ListarOpcoesRelatorio(c *gin.Context) {
 }
 
 func ListarRelatoriosMensais(c *gin.Context) {
+	db := requestDB(c)
 	filtro, err := parseRelatorioFiltro(c)
 	if err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"erro": err.Error()})
 		return
 	}
 
-	relatorios, err := montarRelatoriosMensais(filtro)
+	relatorios, err := montarRelatoriosMensais(db, filtro)
 	if err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"erro": "erro ao listar dados mensais do relatorio"})
 		return
@@ -192,6 +195,7 @@ func ListarRelatoriosMensais(c *gin.Context) {
 }
 
 func parseRelatorioFiltro(c *gin.Context) (relatorioFiltro, error) {
+	db := requestDB(c)
 	filtro := relatorioFiltro{}
 
 	localColetaID, err := scopedLocalColetaID(c, c.Query("local_coleta_id"))
@@ -207,7 +211,7 @@ func parseRelatorioFiltro(c *gin.Context) (relatorioFiltro, error) {
 		}
 		if currentRole(c) != "admin" {
 			var coletor models.SolarColetorVirtual
-			if err := config.DB.Select("id, local_coleta_id").First(&coletor, value).Error; err != nil || !canAccessLocalColeta(c, coletor.LocalColetaID) {
+			if err := db.Select("id, local_coleta_id").First(&coletor, value).Error; err != nil || !canAccessLocalColeta(c, coletor.LocalColetaID) {
 				return filtro, strconv.ErrSyntax
 			}
 		}
@@ -217,23 +221,23 @@ func parseRelatorioFiltro(c *gin.Context) (relatorioFiltro, error) {
 	return filtro, nil
 }
 
-func montarRelatoriosMensais(filtro relatorioFiltro) ([]models.RelatorioMensal, error) {
-	localColetaID, err := resolveLocalColetaID(filtro)
+func montarRelatoriosMensais(db *gorm.DB, filtro relatorioFiltro) ([]models.RelatorioMensal, error) {
+	localColetaID, err := resolveLocalColetaID(db, filtro)
 	if err != nil {
 		return nil, err
 	}
 
 	query, args := buildRelatorioMensalQuery(filtro)
 	var aggRows []relatorioMensalAggRow
-	if err := config.DB.Raw(query, args...).Scan(&aggRows).Error; err != nil {
+	if err := db.Raw(query, args...).Scan(&aggRows).Error; err != nil {
 		return nil, err
 	}
 
 	if len(aggRows) == 0 {
-		return montarRelatoriosFallbackColetas(filtro, localColetaID)
+		return montarRelatoriosFallbackColetas(db, filtro, localColetaID)
 	}
 
-	climas, err := carregarClimasMensais(localColetaID)
+	climas, err := carregarClimasMensais(db, localColetaID)
 	if err != nil {
 		return nil, err
 	}
@@ -320,7 +324,7 @@ func montarRelatoriosMensais(filtro relatorioFiltro) ([]models.RelatorioMensal, 
 	return ordenarRelatoriosDesc(bases), nil
 }
 
-func resolveLocalColetaID(filtro relatorioFiltro) (*int, error) {
+func resolveLocalColetaID(db *gorm.DB, filtro relatorioFiltro) (*int, error) {
 	if filtro.LocalColetaID != nil {
 		return filtro.LocalColetaID, nil
 	}
@@ -330,7 +334,7 @@ func resolveLocalColetaID(filtro relatorioFiltro) (*int, error) {
 	}
 
 	var coletor models.SolarColetorVirtual
-	if err := config.DB.Select("local_coleta_id").First(&coletor, *filtro.ColetorVirtualID).Error; err != nil {
+	if err := db.Select("local_coleta_id").First(&coletor, *filtro.ColetorVirtualID).Error; err != nil {
 		return nil, err
 	}
 
@@ -394,7 +398,7 @@ func buildRelatorioMensalQuery(filtro relatorioFiltro) (string, []interface{}) {
 	return query, args
 }
 
-func carregarClimasMensais(localColetaID *int) (map[string]string, error) {
+func carregarClimasMensais(db *gorm.DB, localColetaID *int) (map[string]string, error) {
 	reportTsExpr := config.UnixTimestampExpr("data")
 	yearExpr := config.YearExpr(reportTsExpr)
 	monthExpr := config.MonthExpr(reportTsExpr)
@@ -406,7 +410,7 @@ func carregarClimasMensais(localColetaID *int) (map[string]string, error) {
 	}
 
 	var climaRows []climaMensalRow
-	err := config.DB.Raw(`
+	err := db.Raw(`
 		SELECT
 			`+yearExpr+` AS ano,
 			`+monthExpr+` AS mes_numero,
@@ -434,7 +438,7 @@ func carregarClimasMensais(localColetaID *int) (map[string]string, error) {
 	return result, nil
 }
 
-func montarRelatoriosFallbackColetas(filtro relatorioFiltro, localColetaID *int) ([]models.RelatorioMensal, error) {
+func montarRelatoriosFallbackColetas(db *gorm.DB, filtro relatorioFiltro, localColetaID *int) ([]models.RelatorioMensal, error) {
 	type coletaFallbackRow struct {
 		Ano              int     `json:"ano"`
 		MesNumero        int     `json:"mes_numero"`
@@ -455,7 +459,7 @@ func montarRelatoriosFallbackColetas(filtro relatorioFiltro, localColetaID *int)
 	}
 
 	var rows []coletaFallbackRow
-	if err := config.DB.Raw(`
+	if err := db.Raw(`
 		SELECT
 			`+yearExpr+` AS ano,
 			`+monthExpr+` AS mes_numero,

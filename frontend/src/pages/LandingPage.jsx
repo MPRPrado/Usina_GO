@@ -53,7 +53,7 @@ export default function LandingPage() {
             <div className="w-8 h-8 bg-green-600 rounded-lg flex items-center justify-center">
               <span className="text-white text-sm">⚡</span>
             </div>
-            <span className="font-bold text-gray-900 dark:text-white text-sm tracking-tight">Usina Padre Furusawa</span>
+            <span className="font-bold text-gray-900 dark:text-white text-sm tracking-tight">Usina Solar Padre Furusawa</span>
           </div>
           <div className="flex items-center gap-4">
             <a href="#dados" onClick={e => { e.preventDefault(); document.getElementById('dados')?.scrollIntoView({ behavior: 'smooth' }) }}

@@ -10,6 +10,7 @@ import (
 )
 
 func SetupRoutes(r *gin.Engine) {
+	r.GET("/ambientes", handlers.ListarAmbientes)
 	r.POST("/login", handlers.Login)
 	r.GET("/stats", handlers.Stats)
 

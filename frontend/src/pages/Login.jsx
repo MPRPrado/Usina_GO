@@ -1,15 +1,38 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/useAuth'
 import api from '../services/api'
 import ThemeToggle from '../components/ThemeToggle'
 
 export default function Login() {
-  const [form, setForm] = useState({ email: '', senha: '' })
+  const [form, setForm] = useState({ email: '', senha: '', database: '' })
+  const [ambientes, setAmbientes] = useState([])
   const [erro, setErro] = useState('')
   const [loading, setLoading] = useState(false)
   const { login } = useAuth()
   const navigate = useNavigate()
+
+  useEffect(() => {
+    let active = true
+
+    api.get('/ambientes')
+      .then(({ data }) => {
+        if (!active) return
+        const rows = Array.isArray(data) ? data : []
+        setAmbientes(rows)
+        if (rows.length === 1) {
+          setForm(prev => ({ ...prev, database: rows[0].name }))
+        }
+      })
+      .catch(() => {
+        if (!active) return
+        setAmbientes([])
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
 
   async function handleSubmit(e) {
     e.preventDefault()
@@ -49,7 +72,7 @@ export default function Login() {
             <span className="text-2xl">+</span>
           </div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">GoUsina</h1>
-          <p className="text-gray-400 dark:text-gray-500 text-sm mt-1">Usina Solar Padre Furusawa</p>
+          <p className="text-gray-400 dark:text-gray-500 text-sm mt-1">Selecione a usina e entre no sistema</p>
         </div>
 
         <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-2xl p-8 space-y-4 shadow-sm">
@@ -58,6 +81,21 @@ export default function Login() {
               {erro}
             </div>
           )}
+
+          <div className="space-y-1">
+            <label className="text-xs text-gray-500 dark:text-gray-400 font-medium uppercase tracking-widest">Usina</label>
+            <select
+              className="w-full bg-gray-50 dark:bg-gray-950 border border-gray-200 dark:border-gray-700 focus:border-green-500 focus:bg-white dark:focus:bg-gray-900 text-gray-900 dark:text-white px-4 py-2.5 rounded-xl outline-none transition"
+              value={form.database}
+              onChange={e => updateField('database', e.target.value)}
+              required={ambientes.length > 0}
+            >
+              <option value="">Selecione</option>
+              {ambientes.map(item => (
+                <option key={item.name} value={item.name}>{item.label}</option>
+              ))}
+            </select>
+          </div>
 
           <div className="space-y-1">
             <label className="text-xs text-gray-500 dark:text-gray-400 font-medium uppercase tracking-widest">Email ou usuario</label>

@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"GoUsina/config"
 	"GoUsina/models"
 	"net/http"
 
@@ -44,6 +43,7 @@ func mapInversorRow(row inversorRow) inversorResponse {
 // @Success     200  {array}   models.Inversor
 // @Router      /inversores [get]
 func ListarInversores(c *gin.Context) {
+	db := requestDB(c)
 	localColetaID, err := scopedLocalColetaID(c, c.Query("local_coleta_id"))
 	if err != nil {
 		c.JSON(http.StatusForbidden, gin.H{"erro": "usuario sem usina vinculada"})
@@ -69,7 +69,7 @@ func ListarInversores(c *gin.Context) {
 	query += " ORDER BY c.id"
 
 	var rows []inversorRow
-	if err := config.DB.Raw(query, args...).Scan(&rows).Error; err != nil {
+	if err := db.Raw(query, args...).Scan(&rows).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"erro": "erro ao listar inversores"})
 		return
 	}
@@ -90,8 +90,9 @@ func ListarInversores(c *gin.Context) {
 // @Failure     404  {object}  map[string]string
 // @Router      /inversores/{id} [get]
 func BuscarInversor(c *gin.Context) {
+	db := requestDB(c)
 	var row inversorRow
-	if err := config.DB.Raw(`
+	if err := db.Raw(`
 		SELECT
 			c.id,
 			COALESCE(c.nome, '') AS nome,
@@ -120,6 +121,7 @@ func BuscarInversor(c *gin.Context) {
 // @Failure     400       {object}  map[string]string
 // @Router      /inversores [post]
 func CriarInversor(c *gin.Context) {
+	db := requestDB(c)
 	var payload inversorPayload
 	if err := c.ShouldBindJSON(&payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"erro": err.Error()})
@@ -137,7 +139,7 @@ func CriarInversor(c *gin.Context) {
 		Multiplicador: &multiplicador,
 	}
 
-	if err := config.DB.Create(&coletor).Error; err != nil {
+	if err := db.Create(&coletor).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"erro": "erro ao criar inversor"})
 		return
 	}
@@ -160,6 +162,7 @@ func CriarInversor(c *gin.Context) {
 // @Failure     404       {object}  map[string]string
 // @Router      /inversores/{id} [put]
 func AtualizarInversor(c *gin.Context) {
+	db := requestDB(c)
 	var payload inversorPayload
 	if err := c.ShouldBindJSON(&payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"erro": err.Error()})
@@ -167,14 +170,14 @@ func AtualizarInversor(c *gin.Context) {
 	}
 
 	var coletor models.SolarColetor
-	if err := config.DB.First(&coletor, c.Param("id")).Error; err != nil {
+	if err := db.First(&coletor, c.Param("id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"erro": "inversor nao encontrado"})
 		return
 	}
 
 	coletor.Nome = payload.Nome
 	coletor.Descricao = payload.Localizacao
-	if err := config.DB.Save(&coletor).Error; err != nil {
+	if err := db.Save(&coletor).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"erro": "erro ao atualizar inversor"})
 		return
 	}
@@ -195,23 +198,24 @@ func AtualizarInversor(c *gin.Context) {
 // @Failure     404  {object}  map[string]string
 // @Router      /inversores/{id} [delete]
 func DeletarInversor(c *gin.Context) {
+	db := requestDB(c)
 	var coletor models.SolarColetor
-	if err := config.DB.First(&coletor, c.Param("id")).Error; err != nil {
+	if err := db.First(&coletor, c.Param("id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"erro": "inversor nao encontrado"})
 		return
 	}
 
 	id := coletor.ID
-	config.DB.Exec("DELETE FROM coletas WHERE coletor_id = ?", id)
-	config.DB.Exec("DELETE FROM usuarios_coletores_permissoes WHERE coletor_id = ?", id)
-	config.DB.Exec("DELETE FROM coletores_relacoes WHERE coletor_master_id = ? OR coletor_id = ?", id, id)
-	config.DB.Exec("DELETE FROM coletores_relacoes_virtuais WHERE coletor_id = ?", id)
-	config.DB.Exec("DELETE FROM referencias WHERE coletor_id = ?", id)
-	config.DB.Exec("DELETE FROM eventos WHERE coletor_id = ?", id)
-	config.DB.Exec("DELETE FROM graficos WHERE coletor_id = ?", id)
-	config.DB.Exec("DELETE FROM paginas WHERE coletor_id = ?", id)
+	db.Exec("DELETE FROM coletas WHERE coletor_id = ?", id)
+	db.Exec("DELETE FROM usuarios_coletores_permissoes WHERE coletor_id = ?", id)
+	db.Exec("DELETE FROM coletores_relacoes WHERE coletor_master_id = ? OR coletor_id = ?", id, id)
+	db.Exec("DELETE FROM coletores_relacoes_virtuais WHERE coletor_id = ?", id)
+	db.Exec("DELETE FROM referencias WHERE coletor_id = ?", id)
+	db.Exec("DELETE FROM eventos WHERE coletor_id = ?", id)
+	db.Exec("DELETE FROM graficos WHERE coletor_id = ?", id)
+	db.Exec("DELETE FROM paginas WHERE coletor_id = ?", id)
 
-	if err := config.DB.Delete(&coletor).Error; err != nil {
+	if err := db.Delete(&coletor).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"erro": "erro ao deletar inversor"})
 		return
 	}

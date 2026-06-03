@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"GoUsina/config"
 	"GoUsina/models"
 	"net/http"
 	"strconv"
@@ -102,6 +101,7 @@ func parseDateBounds(startRaw, endRaw string) (*int64, *int64, error) {
 // @Success     200  {array}   models.Medida
 // @Router      /medidas [get]
 func ListarMedidas(c *gin.Context) {
+	db := requestDB(c)
 	localColetaID, err := scopedLocalColetaID(c, c.Query("local_coleta_id"))
 	if err != nil {
 		c.JSON(http.StatusForbidden, gin.H{"erro": "usuario sem usina vinculada"})
@@ -121,7 +121,7 @@ func ListarMedidas(c *gin.Context) {
 	}
 	offset := (page - 1) * limit
 
-	query := config.DB.Table("coletas c").
+	query := db.Table("coletas c").
 		Select("c.id, c.coletor_id AS inversor_id, COALESCE(c.maximo / 5.4, 0) AS potencia_kw, c.maximo AS geracao_kwh, c.data, col.local_coleta_id").
 		Joins("LEFT JOIN coletores col ON col.id = c.coletor_id")
 	if localColetaID != nil {
@@ -165,8 +165,9 @@ func ListarMedidas(c *gin.Context) {
 // @Failure     404  {object}  map[string]string
 // @Router      /medidas/{id} [get]
 func BuscarMedida(c *gin.Context) {
+	db := requestDB(c)
 	var row medidaRow
-	if err := config.DB.Table("coletas c").
+	if err := db.Table("coletas c").
 		Select("c.id, c.coletor_id AS inversor_id, COALESCE(c.maximo / 5.4, 0) AS potencia_kw, c.maximo AS geracao_kwh, c.data, col.local_coleta_id").
 		Joins("LEFT JOIN coletores col ON col.id = c.coletor_id").
 		Where("c.id = ?", c.Param("id")).
@@ -185,14 +186,15 @@ func BuscarMedida(c *gin.Context) {
 // @Success     200          {array}   models.Medida
 // @Router      /medidas/inversor/{inversor_id} [get]
 func ListarMedidasPorInversor(c *gin.Context) {
+	db := requestDB(c)
 	var coletor models.SolarColetor
-	if err := config.DB.Select("id, local_coleta_id").First(&coletor, c.Param("inversor_id")).Error; err != nil || !canAccessLocalColeta(c, coletor.LocalColetaID) {
+	if err := db.Select("id, local_coleta_id").First(&coletor, c.Param("inversor_id")).Error; err != nil || !canAccessLocalColeta(c, coletor.LocalColetaID) {
 		c.JSON(http.StatusNotFound, gin.H{"erro": "inversor nao encontrado"})
 		return
 	}
 
 	var rows []medidaRow
-	if err := config.DB.Table("coletas c").
+	if err := db.Table("coletas c").
 		Select("c.id, c.coletor_id AS inversor_id, COALESCE(c.maximo / 5.4, 0) AS potencia_kw, c.maximo AS geracao_kwh, c.data, col.local_coleta_id").
 		Joins("LEFT JOIN coletores col ON col.id = c.coletor_id").
 		Where("c.coletor_id = ?", c.Param("inversor_id")).
@@ -219,6 +221,7 @@ func ListarMedidasPorInversor(c *gin.Context) {
 // @Failure     400     {object}  map[string]string
 // @Router      /medidas [post]
 func CriarMedida(c *gin.Context) {
+	db := requestDB(c)
 	var payload medidaPayload
 	if err := c.ShouldBindJSON(&payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"erro": err.Error()})
@@ -226,7 +229,7 @@ func CriarMedida(c *gin.Context) {
 	}
 
 	var coletor models.SolarColetor
-	if err := config.DB.First(&coletor, payload.InversorID).Error; err != nil {
+	if err := db.First(&coletor, payload.InversorID).Error; err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"erro": "coletor/inversor nao encontrado"})
 		return
 	}
@@ -244,7 +247,7 @@ func CriarMedida(c *gin.Context) {
 		Tipo:      &tipo,
 	}
 
-	if err := config.DB.Create(&coleta).Error; err != nil {
+	if err := db.Create(&coleta).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"erro": "erro ao criar medida"})
 		return
 	}
@@ -269,6 +272,7 @@ func CriarMedida(c *gin.Context) {
 // @Failure     404     {object}  map[string]string
 // @Router      /medidas/{id} [put]
 func AtualizarMedida(c *gin.Context) {
+	db := requestDB(c)
 	var payload medidaPayload
 	if err := c.ShouldBindJSON(&payload); err != nil {
 		c.JSON(http.StatusBadRequest, gin.H{"erro": err.Error()})
@@ -276,7 +280,7 @@ func AtualizarMedida(c *gin.Context) {
 	}
 
 	var coleta models.SolarColeta
-	if err := config.DB.First(&coleta, c.Param("id")).Error; err != nil {
+	if err := db.First(&coleta, c.Param("id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"erro": "medida nao encontrada"})
 		return
 	}
@@ -290,7 +294,7 @@ func AtualizarMedida(c *gin.Context) {
 	coleta.Maximo = &payload.GeracaoKWH
 	coleta.Data = &dataUnix
 
-	if err := config.DB.Save(&coleta).Error; err != nil {
+	if err := db.Save(&coleta).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"erro": "erro ao atualizar medida"})
 		return
 	}
@@ -312,13 +316,14 @@ func AtualizarMedida(c *gin.Context) {
 // @Failure     404  {object}  map[string]string
 // @Router      /medidas/{id} [delete]
 func DeletarMedida(c *gin.Context) {
+	db := requestDB(c)
 	var coleta models.SolarColeta
-	if err := config.DB.First(&coleta, c.Param("id")).Error; err != nil {
+	if err := db.First(&coleta, c.Param("id")).Error; err != nil {
 		c.JSON(http.StatusNotFound, gin.H{"erro": "medida nao encontrada"})
 		return
 	}
 
-	if err := config.DB.Delete(&coleta).Error; err != nil {
+	if err := db.Delete(&coleta).Error; err != nil {
 		c.JSON(http.StatusInternalServerError, gin.H{"erro": "erro ao deletar medida"})
 		return
 	}
