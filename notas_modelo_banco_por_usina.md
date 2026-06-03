@@ -27,13 +27,13 @@ O modelo representa um sistema de monitoramento solar/energetico com:
 
 ## 2. Bancos criados pelo dump
 
-O arquivo cria **5 bancos**:
+Para uso funcional e documentacao do projeto, os bancos considerados sao estes:
 
 | Banco | Papel observado no dump | Situacao na documentacao |
 |---|---|---|
 | `solar_usina_pe_furusawa` | Base da Usina Solar Padre Furusawa | Mantido |
-| `solar_usina_008_bela_vista` | Base da Usina Bela Vista | Mantido |
-| `solar_usina_009_teresina` | Base da Usina Solar Teresina | Mantido |
+| `solar_usina_bela_vista` | Base da Usina Bela Vista | Mantido |
+| `solar_usina_teresina` | Base da Usina Solar Teresina | Mantido |
 
 ## 3. Dados iniciais presentes no dump
 
@@ -60,8 +60,8 @@ Ele **nao traz**, de forma geral:
 | Banco | Empresa inicial | Local/usina inicial |
 |---|---|---|
 | `solar_usina_pe_furusawa` | `ETE FMC` | `Usina Solar Padre Furusawa` |
-| `solar_usina_008_bela_vista` | `ETE FMC` | `Usina Bela Vista` |
-| `solar_usina_009_teresina` | `ASAV PI` | `Usina Solar Teresina` |
+| `solar_usina_bela_vista` | `Bela Vista` | `Usina Bela Vista` |
+| `solar_usina_teresina` | `ASAV PI` | `Usina Solar Teresina` |
 
 ### 3.2 Observacoes importantes sobre os bancos
 
@@ -97,6 +97,57 @@ Ele **nao traz**, de forma geral:
 - o schema trabalha com mistura de:
   - datas numericas (`bigint`) para operacao;
   - datas reais (`timestamp` / `date`) para auditoria e manutencao.
+
+### 4.4 Glossario de campos recorrentes
+
+Esta secao ajuda a interpretar nomes de colunas que aparecem em varias tabelas. Ela e importante porque o schema repete varios padroes.
+
+| Campo | O que significa na pratica |
+|---|---|
+| `id` | Identificador unico do registro. E a chave primaria usada pelos relacionamentos. |
+| `nome` | Nome principal do cadastro. Em geral e o rotulo mais humano do item: nome da usina, do coletor, do grafico, do evento, do usuario ou da manutencao. |
+| `descricao` | Texto complementar para explicar melhor o cadastro. Costuma servir para detalhar o que o `nome` sozinho nao deixa claro. |
+| `menu` | Nome curto de navegacao ou apelido operacional usado em listas, menus e seletores. |
+| `tipo` | Classificacao funcional do registro. Dependendo da tabela, separa comportamento, categoria operacional ou forma de exibicao. |
+| `status` | Situacao atual do cadastro. Normalmente indica se o item esta ativo, inativo, habilitado ou desabilitado. |
+| `created` | Momento em que o registro foi criado. E um campo de auditoria. |
+| `modified` | Momento da ultima alteracao do registro. Tambem e auditoria. |
+| `data` | Data operacional da medicao ou do evento. Em varias tabelas vem como timestamp numerico (`bigint`). |
+| `inicio` | Momento inicial de validade, ocorrencia ou intervalo de analise. |
+| `fim` | Momento final de validade, ocorrencia ou intervalo de analise. |
+| `ultima_data` / `ultma_data` | Ultima data em que aquele cadastro recebeu ou consolidou informacao. Em `coletores_virtuais`, o nome real da coluna no schema e `ultma_data`. |
+| `ultimo_valor` | Ultimo valor calculado ou lido para o cadastro. Serve para resumo rapido e dashboards. |
+| `valor` | Valor principal armazenado na linha. O significado exato depende da tabela: leitura, metrica, custo, saldo etc. |
+| `valor_ref` | Valor de referencia, meta ou comparativo usado para confrontar o valor real. |
+| `referencia` | Vinculo logico ou regra de comparacao usada para calculo, meta, espelhamento ou derivacao de valores. Dependendo da tabela, pode apontar para outra grandeza ou servir como chave de configuracao. |
+| `nome_referencia` | Nome legivel da referencia usada no calculo. Ajuda a saber de onde saiu a comparacao. |
+| `multiplicador` | Fator aplicado ao valor bruto para converter unidade, escala ou regra de negocio. |
+| `multiplicador_referencia` | Fator aplicado especificamente sobre o valor de referencia. |
+| `valor_inicial` | Valor base usado para iniciar um acumulador, um calculo ou uma serie historica. |
+| `diario` | Campo de configuracao ou resumo relacionado ao consolidado diario. Em tabelas de coletores e coletores virtuais, costuma guardar a representacao, formula ou resultado associado ao fechamento do dia. |
+| `mensal` | Equivalente ao `diario`, mas para consolidacao mensal. |
+| `anual` | Equivalente ao `diario`, mas para consolidacao anual. |
+| `total` | Consolidado total acumulado ao longo do historico considerado. |
+| `ref_diario` | Referencia usada para comparar o valor diario. Ex.: meta diaria, valor projetado ou baseline diario. |
+| `ref_mensal` | Referencia usada para comparar o valor mensal. |
+| `ref_anual` | Referencia usada para comparar o valor anual. |
+| `ref_total` | Referencia usada para comparar o total acumulado. |
+| `prefixo` | Texto mostrado antes do valor em algumas exibicoes, quando a interface ou relatorio usa unidade como prefixo. |
+| `sufixo` | Texto mostrado depois do valor, normalmente unidade de medida como `kWh`, `kW` ou `%`. |
+| `local_coleta_id` | Chave que liga o registro a uma usina/local de coleta. E um dos campos mais importantes do modelo. |
+| `empresa_id` | Chave que liga o registro a uma empresa. |
+| `pagina_id` | Chave que liga o registro a uma pagina de dashboard ou relatorio. |
+| `grupo_id` | Chave que liga o registro a um grupo visual dentro de uma pagina. |
+| `coletor_id` | Chave que liga o registro a um coletor fisico. |
+| `coletor_virtual_id` | Chave que liga o registro a um coletor virtual. |
+| `medidor_id` | Chave que liga o registro a um medidor. |
+| `cliente` | Nome da instituicao, consumidor ou unidade atendida pela usina. Nao e a usina em si. |
+| `numero_cliente` | Codigo identificador do cliente/instituicao no contexto de negocio. |
+| `ordem` | Posicao de exibicao ou prioridade de processamento em listas, grupos e relacoes. |
+| `numero_diagrama` | Numero usado para localizar o item em diagrama eletrico ou sinoptico. |
+| `ordem_diagrama` | Ordem visual do item dentro desse diagrama. |
+| `cor` | Cor de exibicao usada em relacoes, graficos ou dashboards. |
+| `imprime` | Flag que indica se o elemento entra ou nao em impressao/relatorio. |
 
 ## 5. Mapa funcional do dominio
 
@@ -136,6 +187,13 @@ Relacionamentos:
 - `locais_coletas.empresa_id -> empresas.id`
 - `usuarios.empresa_id -> empresas.id`
 
+Leitura funcional dos campos:
+
+- `nome`: nome comercial ou institucional da empresa.
+- `descricao`: contexto adicional, observacao ou complemento.
+- `cidade`: localidade principal da empresa no cadastro.
+- `created` / `modified`: auditoria basica do registro.
+
 #### `usuarios`
 
 Representa usuarios do sistema.
@@ -160,6 +218,18 @@ Observacoes:
 
 - `alterar_senha` e `smallint DEFAULT 0`
 - `colunas` e `integer DEFAULT 4`
+
+Leitura funcional dos campos:
+
+- `nome`: nome completo da pessoa usuaria.
+- `usuario`: login curto ou identificador interno.
+- `tipo`: perfil de acesso ou papel operacional.
+- `email`: canal principal de autenticacao e contato.
+- `senha`: hash ou credencial armazenada para login.
+- `status`: indica se a conta pode ser usada.
+- `skin`: preferencia visual da interface.
+- `alterar_senha`: flag que obriga troca de senha no proximo acesso.
+- `colunas`: preferencia de layout, normalmente quantidade padrao de colunas visuais.
 
 ### 6.2 Usina / local de coleta
 
@@ -190,6 +260,17 @@ Relacionamentos relevantes:
 - `empresa_id -> empresas.id`
 - tabelas dependentes: `coletores`, `coletores_virtuais`, `medidores`, `inversores`, `climas`, `eventos`, `paginas`, `manutencoes`
 
+Leitura funcional dos campos:
+
+- `menu`: nome curto usado em navegacao.
+- `nome`: nome oficial da usina ou unidade.
+- `descricao`: texto complementar sobre a usina.
+- `url`: endereco externo associado ao local, se houver.
+- `tipo`: classifica o local no contexto do sistema.
+- `status`: indica se a usina/local esta ativo.
+- `latitude` / `longitude`: georreferenciamento.
+- `inicio` / `fim`: intervalo operacional associado ao cadastro.
+
 #### `inversores`
 
 Representa um cadastro simples de inversor por usina.
@@ -202,6 +283,13 @@ Campos:
 - `nome`
 - `arranjos`
 - `descricao`
+
+Leitura funcional dos campos:
+
+- `numero_diagrama`: identificador visual do inversor no diagrama.
+- `nome`: nome operacional do inversor.
+- `arranjos`: quantidade ou descricao dos arranjos ligados ao inversor.
+- `descricao`: detalhe livre para manutencao ou operacao.
 
 ### 6.3 Coletores fisicos
 
@@ -261,6 +349,28 @@ Outros:
 - `agrupar`
 - `minimo`
 
+Leitura funcional dos campos:
+
+- `dataPointNome` / `dataPointId`: identificacao da origem do sinal no sistema de telemetria.
+- `nome`: nome legivel do sinal.
+- `descricao`: explicacao do que o sinal mede.
+- `tipo`: classifica a natureza da grandeza.
+- `status`: diz se o coletor deve ser considerado ativo.
+- `prefixo` / `sufixo`: ajudam a formatar a exibicao do valor.
+- `multiplicador`: converte o valor bruto em valor util ao negocio.
+- `acumulador`: indica se a grandeza deve acumular historico.
+- `zera_anoite`: sinaliza se a grandeza reinicia no fechamento diario.
+- `periodo`: define granularidade ou frequencia de consolidacao.
+- `ultima_data` / `ultimo_valor`: espelham a ultima leitura consolidada.
+- `referencia`: define o comparativo ou a base de calculo daquela grandeza.
+- `nome_referencia`: descreve essa referencia de forma legivel.
+- `diario`, `mensal`, `anual`, `total`: representam os niveis de consolidacao do coletor.
+- `ref_diario`, `ref_mensal`, `ref_anual`, `ref_total`: representam as referencias comparativas para cada nivel.
+- `coletor_id`: amarracao opcional com outro coletor relacionado.
+- `coletor_id_hist`: referencia a historico legado, quando existir.
+- `agrupar`: indica se o sinal entra em agrupamento visual ou logico.
+- `minimo`: limite inferior esperado ou configurado.
+
 #### `coletas`
 
 Serie temporal dos coletores fisicos.
@@ -277,6 +387,12 @@ Observacao:
 
 - nao ha coluna `media` neste dump
 
+Leitura funcional dos campos:
+
+- `data`: instante da medicao.
+- `maximo`: valor registrado para aquele ponto temporal.
+- `tipo`: classifica o tipo da coleta ou do fechamento.
+
 #### `coletores_relacoes`
 
 Relaciona coletores fisicos entre si.
@@ -289,6 +405,15 @@ Campos:
 - `nome`
 - `ordem`
 - `maximo`
+
+Leitura funcional dos campos:
+
+- `coletor_master_id`: coletor principal do agrupamento.
+- `coletor_id`: coletor vinculado ao master.
+- `cor`: cor usada para destacar essa relacao.
+- `nome`: apelido dessa relacao no dashboard ou regra.
+- `ordem`: ordem de exibicao.
+- `maximo`: teto ou limite visual/configurado da relacao.
 
 #### `coletores_relacoes_virtuais`
 
@@ -347,6 +472,20 @@ Vinculos:
 - `local_coleta_id`
 - `local_geracao_id`
 - `pagina_id`
+
+Leitura funcional dos campos:
+
+- `nome`: nome legivel da metrica calculada.
+- `descricao`: texto que ajuda a entender a formula ou o uso da metrica.
+- `referencia`: base de comparacao ou insumo do calculo.
+- `multiplicador`: ajuste de escala para o valor calculado.
+- `calculo`: expressao ou regra que define como a metrica e produzida.
+- `diario`, `mensal`, `anual`, `total`: niveis de consolidacao da metrica virtual.
+- `cliente`: instituicao atendida pela usina.
+- `numero_cliente`: identificador operacional dessa instituicao.
+- `local_coleta_id`: usina/local onde a metrica e exibida.
+- `local_geracao_id`: local gerador associado, quando diferente do local principal.
+- `pagina_id`: pagina em que esse coletor virtual pode ser apresentado.
 
 #### `coletas_virtuais`
 
@@ -416,6 +555,19 @@ Outros:
 - `created`
 - `modified`
 
+Leitura funcional dos campos:
+
+- `valor`: valor efetivo calculado para o periodo.
+- `valor_ref`: meta, previsao ou referencia comparativa do mesmo periodo.
+- `economia_*`: valores financeiros de economia por faixa, bandeira ou tipo de consumo.
+- `consumo_*`: consumos por faixa tarifaria ou cor de bandeira.
+- `injetado_*`: energia injetada na rede, separada por faixa.
+- `saldo_*`: saldo energetico remanescente por faixa.
+- `deficit_demanda`: diferenca negativa ligada a demanda contratada ou medida.
+- `demanda_*`: desdobramentos de demanda em kW e em valor monetario.
+- `disponibilidade_*`: custo ou volume ligado a disponibilidade minima.
+- `log_email`: rastreio de envio de comunicacoes relacionadas ao registro.
+
 #### `coletores_virtuais_relacoes`
 
 Relaciona coletores virtuais entre si.
@@ -480,6 +632,14 @@ Vinculos para coletores:
 - `dmcrm_id`, `dmcr_id`
 - `uferm_id`, `ufer_id`
 
+Leitura funcional dos campos:
+
+- `demanda_contratada`: referencia contratual de demanda da unidade.
+- `constante_kw` / `constante_kwh`: fatores de conversao do medidor.
+- `bits_dataPointId`, `energia_ativa_dataPointId` etc.: pontos de origem das grandezas no sistema externo.
+- `ultima_*`: ultimo valor conhecido de cada grandeza integrada.
+- `pac*`, `pai*`, `pri*`, `prc*`, `pap*`, `da*`, `ea*`, `eri*`, `erc*`: amarracoes do medidor com coletores que representam grandezas eletricas especificas.
+
 #### `leituras`
 
 Tabela de leituras consolidadas por medidor.
@@ -500,6 +660,13 @@ Campos:
 - `created`
 - `modified`
 
+Leitura funcional dos campos:
+
+- `bits`: estado bruto ou palavra de status lida do medidor.
+- `energia_ativa`: energia ativa consolidada naquele instante.
+- `energia_reativa`: energia reativa consolidada naquele instante.
+- `dia`, `mes`, `ano`, `hora`, `minuto`: decomposicao temporal usada por integracao e historico.
+
 ### 6.6 Clima
 
 #### `climas`
@@ -517,6 +684,13 @@ Campos:
 - `data_ref`
 - `created`
 - `modified`
+
+Leitura funcional dos campos:
+
+- `clima`: descricao textual da condicao meteorologica.
+- `icon`: icone associado ao clima para exibicao.
+- `json`: payload bruto retornado pela fonte de clima.
+- `data_ref`: data de referencia do snapshot ou da fonte externa.
 
 ### 6.7 Eventos, alarmes e referencias
 
@@ -543,6 +717,15 @@ Campos principais:
 - `prioridade_comunicacao`
 - `prioridade_parametro`
 - `numero_diagrama`
+
+Leitura funcional dos campos:
+
+- `offset`: tolerancia ou deslocamento usado na regra do evento.
+- `cont_offset`: contador ou janela associada a esse offset.
+- `minimo` / `maximo`: faixas que disparam ou encerram o evento.
+- `email`: destino de notificacao.
+- `prioridade_comunicacao`: prioridade de envio da comunicacao.
+- `prioridade_parametro`: severidade do evento do ponto de vista tecnico.
 
 #### `eventos_relacoes`
 
@@ -581,6 +764,15 @@ Observacao:
 
 - `usuario` e texto, nao FK
 
+Leitura funcional dos campos:
+
+- `valor`: leitura que motivou o alarme.
+- `referencia`: valor ou base comparativa usada na avaliacao.
+- `usuario`: nome textual de quem reconheceu ou registrou a acao.
+- `lembrete`: campo de apoio para follow-up.
+- `horas_contabilizadas`: horas consideradas para manutencao ou impacto.
+- `manual`: indica se o alarme foi aberto manualmente.
+
 #### `referencias`
 
 Valores de referencia para coletores e coletores virtuais.
@@ -596,6 +788,12 @@ Campos:
 - `fim`
 - `created`
 - `modified`
+
+Leitura funcional dos campos:
+
+- `valor`: referencia numerica usada no comparativo.
+- `tipo`: classifica a natureza da referencia.
+- `inicio` / `fim`: janela de validade da referencia.
 
 ### 6.8 Manutencao
 
@@ -635,6 +833,14 @@ Campos:
 - `created`
 - `modified`
 
+Leitura funcional dos campos:
+
+- `nome`: titulo resumido da manutencao.
+- `responsavel`: pessoa ou equipe encarregada.
+- `observacao`: anotacoes complementares do processo.
+- `status`: fase atual da manutencao.
+- `inicio` / `fim`: periodo programado ou realizado.
+
 #### `valores_manutencoes`
 
 Itens e custos da manutencao.
@@ -651,6 +857,13 @@ Campos:
 - `created`
 - `modified`
 
+Leitura funcional dos campos:
+
+- `nome`: nome do item, insumo ou servico.
+- `valor`: custo unitario ou valor principal.
+- `quantidade`: quantidade usada.
+- `unidade_id`: unidade de medida desse item.
+
 #### `anexos`
 
 Arquivos ligados a manutencao.
@@ -664,6 +877,12 @@ Campos:
 - `usuario_id`
 - `created`
 - `modified`
+
+Leitura funcional dos campos:
+
+- `nome`: nome do arquivo.
+- `url`: caminho ou endereco do anexo.
+- `tipo_anexo_id`: classifica o anexo por tipo documental.
 
 #### `anexos_valores_manutencoes`
 
@@ -734,6 +953,19 @@ Campos principais:
 - `evento_id`
 - `coletor_instantaneo_id`
 
+Leitura funcional dos campos:
+
+- `tipo`: define o estilo ou natureza da pagina.
+- `titulo`: titulo principal exibido.
+- `small`: subtitulo curto, legenda ou variacao compacta do titulo.
+- `nome`: nome interno da pagina.
+- `url`: rota de acesso.
+- `atualizar`: frequencia ou indicacao de atualizacao automatica.
+- `cliente` / `numero_cliente`: contexto de instituicao atendida naquela pagina.
+- `cabecalho`: bloco textual ou configuracao de cabecalho.
+- `cor`, `cor1..cor7`: paleta visual da pagina.
+- `email`, `assunto`, `conteudo`: dados usados quando a pagina tambem serve de template de comunicacao.
+
 #### `grupos`
 
 Agrupa blocos dentro da pagina.
@@ -750,6 +982,13 @@ Campos:
 - `coluna3`
 - `coluna4`
 - `imprime`
+
+Leitura funcional dos campos:
+
+- `titulo`: nome do bloco visual.
+- `ordem`: ordem do grupo dentro da pagina.
+- `coluna1..coluna4`: configuracao de largura ou ocupacao visual.
+- `imprime`: define se o grupo sai em impressao/exportacao.
 
 #### `graficos`
 
@@ -770,6 +1009,15 @@ Campos:
 - `medidor_id`
 - `imprime`
 - `evento_id`
+
+Leitura funcional dos campos:
+
+- `ordem`: posicao do grafico dentro do grupo/pagina.
+- `coluna`: largura ou coluna visual ocupada pelo grafico.
+- `tipo`: tipo de widget ou visualizacao.
+- `nome`: titulo do grafico.
+- `legenda`: apoio textual para leitura do grafico.
+- `imprime`: define se o grafico entra em relatorios impressos.
 
 #### Tabelas auxiliares
 
