@@ -382,6 +382,7 @@ Campos:
 - `cenario`
 - `faixa_tarifaria`
 - `bandeira_tarifaria`
+- `clima`
 - `valor`
 - `valor_referencia`
 - `created_at`
@@ -397,6 +398,7 @@ Observacao:
 - `cenario` pode guardar valores como `realizado`, `projetado`, `meta`.
 - `faixa_tarifaria` pode guardar valores como `hp`, `hfp`.
 - `bandeira_tarifaria` pode guardar valores como `verde`, `amarela`, `vermelha`.
+- `clima` deve ser apenas um campo descritivo simples, com valores como `ensolarado`, `nublado`, `chuvoso`, `dia`, `noite`.
 
 ### 3.6 Eventos e ocorrencias
 
@@ -682,5 +684,6 @@ Observacao:
 - usar `created_at` e `updated_at` em vez de `created` e `modified`;
 - usar `timestamp` em vez de `bigint` para tempo operacional novo;
 - usar tabelas de dimensao em vez de dezenas de colunas por bandeira/faixa;
+- manter `clima` como campo simples de contexto, e nao como tabela separada;
 - evitar campos com erro de digitacao;
 - evitar tabelas com mais de uma responsabilidade de negocio.
